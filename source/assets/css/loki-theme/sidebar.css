@@ -1,7 +1,8 @@
 /* ==========================================================================
    側欄、頂端細條、GitHub 角落、回頂端按鈕與文章目錄
-   依賴：.sidebar-toggle、.github-corner、.headband、.sidebar .sidebar-panel-container、
-         .back-to-top（--progress 由 loki-theme.js 設定）、.post-toc .nav（--height 由主題設定）。
+   依賴：.sidebar-toggle、.github-corner、.headband、.sidebar-inner（左右內距 10px）、.sidebar-panel-container、
+         .back-to-top（內有 <i> 與 <span>，--progress 由 loki-theme.js 設定）、.post-toc .nav、
+         .site-overview-wrap 與其下的 .site-author、.site-state、.links-of-author。
    ========================================================================== */
 
 /* 側欄開關按鈕（左下角）：放大、品牌色、半透明 */
@@ -28,11 +29,12 @@
 }
 
 .sidebar {
+  --gutter: 20px; /* 側欄內容的左右內距 */
   background: var(--dark-surface);
 
   /* 目錄與概覽的捲動區：限制高度並換成細的品牌色捲軸 */
   .sidebar-panel-container {
-    margin: 0 -10px; /* 抵銷 .sidebar-inner 的左右內距，讓目錄列的底色與紅條鋪滿側欄寬（容器會裁掉往外拉的內容，所以要拉在這一層） */
+    margin: 0 -10px; /* 抵銷 .sidebar-inner 的內距，讓列的底色鋪滿側欄寬（要拉在這層，因為容器會裁掉往外拉的內容） */
     max-height: calc(100vh - 200px);
 
     &::-webkit-scrollbar {
@@ -55,18 +57,13 @@
     }
   }
 
-  /* 本站概要：左對齊的檔案卡＋整列外部連結。
-     - 上半：寬版方形頭像（左緣品牌紅條）、名稱、簽名檔、三個統計（紅色數字，仍是連結）。
-     - 下半：GitHub、E-Mail、CodePen、YouTube 各一整列（圖示、文字、↗），滑過淡白底；列要鋪滿側欄寬，所以這個面板自己不留左右內距。
-     依賴：.site-overview-wrap > .site-author（img.site-author-image、.site-author-name、.site-description）、
-           .site-state-wrap > nav.site-state > .site-state-item > a（.site-state-item-count、.site-state-item-name）、
-           .links-of-author > .links-of-author-item > a > i。 */
+  /* 本站概要：左對齊的檔案卡＋整列外部連結。連結列要鋪滿側欄寬，所以面板自己不留左右內距，由各區塊給。 */
   .site-overview-wrap {
     padding: 0;
   }
 
   .site-author {
-    padding: 0 20px;
+    padding: 0 var(--gutter);
     text-align: left;
 
     .site-author-image {
@@ -94,8 +91,6 @@
     }
 
     .site-description {
-      color: var(--muted-on-dark);
-      font-size: 0.75rem;
       margin: 3px 0 14px;
       text-align: left;
     }
@@ -103,12 +98,11 @@
 
   .site-state-wrap {
     margin: 0 0 16px;
-    padding: 0 20px;
+    padding: 0 var(--gutter);
 
     .site-state {
       display: flex;
       gap: 22px;
-      justify-content: flex-start;
     }
 
     .site-state-item {
@@ -130,21 +124,26 @@
       }
     }
 
-    .site-state-item-count {
-      color: var(--main-on-dark);
-      font-size: 1.375rem;
-      font-weight: 700;
-      line-height: 1;
-    }
+  }
 
-    .site-state-item-name {
-      color: var(--muted-on-dark);
-      font-size: 0.75rem;
-    }
+  /* 小字說明：簽名檔與統計名稱 */
+  .site-description,
+  .site-state-item-name {
+    color: var(--muted-on-dark);
+    font-size: 0.75rem;
+  }
+
+  /* 紅色大數字：統計數字與回頂端的百分比 */
+  .site-state-item-count,
+  .back-to-top > span {
+    color: var(--main-on-dark);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1;
   }
 
   .links-of-author {
-    border-top: 1px solid rgb(255 255 255 / 0.15);
+    border-top: 1px solid var(--on-dark-line-color);
     display: block;
     margin: 0;
     padding-top: 6px;
@@ -163,7 +162,7 @@
       gap: 12px;
       line-height: 1.4;
       margin: 0;
-      padding: 10px 20px;
+      padding: 10px var(--gutter);
       transition: background-color var(--transition-fast);
 
       /* 主題在每個連結前面放一顆彩色小圓點，圖示已經夠辨識，拿掉 */
@@ -186,7 +185,7 @@
       }
 
       &:hover {
-        background: rgb(255 255 255 / 0.07);
+        background: var(--on-dark-hover-color);
         color: var(--on-dark-color);
 
         i,
@@ -197,14 +196,10 @@
     }
   }
 
-  /* 文章目錄：沒有任何線條，位置只靠底色、粗細與左緣紅條表示。
-     列的底色要鋪滿側欄寬（捲動容器已抵銷 .sidebar-inner 的左右內距），內距改由連結自己給。
-     - 目前所在的章節（含子章節）整塊淡白底 7%；其中目前這一列再疊深到 14%，並加粗。
-     - 滑過只有 6% 淡白底。
+  /* 文章目錄：沒有任何線條，位置靠底色、粗細與左緣紅條表示。列的底色要鋪滿側欄寬（捲動容器已抵銷 .sidebar-inner 的內距），所以內距由連結自己給。
      依賴：ol.nav > li.nav-item.nav-level-N（.active = 目前章節與其祖先，.active-current = 最深一層）> a.nav-link。 */
   .post-toc .nav {
-    padding: 0;
-
+    &,
     .nav-child {
       padding: 0;
     }
@@ -213,47 +208,49 @@
       border-bottom: 0;
       display: block;
       overflow: hidden; /* 標題太長時以省略號收尾，不要被側欄邊緣切掉 */
-      padding: 6px 20px;
+      padding: 6px var(--gutter);
       text-overflow: ellipsis;
       transition: background-color var(--transition-fast);
       white-space: nowrap;
 
       &:hover {
-        background: rgb(255 255 255 / 0.06);
+        background: var(--on-dark-hover-color);
       }
     }
 
     /* 子章節縮排（編號與文字一起內縮） */
-    .nav-level-2 > .nav-link {
+    .nav-level-2 > .nav-link,
+    .nav-level-3 > .nav-link {
       font-size: 0.8125rem;
-      padding-left: 36px;
+    }
+
+    .nav-level-2 > .nav-link {
+      padding-left: calc(var(--gutter) + 16px);
     }
 
     .nav-level-3 > .nav-link {
-      font-size: 0.8125rem;
-      padding-left: 52px;
+      padding-left: calc(var(--gutter) + 32px);
     }
 
-    /* 目前章節：有子章節時整塊淡白底；父章節標題加粗 */
+    /* 目前章節：有子章節時整塊淡白底；標題白色加粗 */
     .nav-item.active:has(> .nav-child) {
-      background: rgb(255 255 255 / 0.07);
+      background: var(--on-dark-hover-color);
+    }
+
+    .nav-link:hover,
+    .nav-item.active > .nav-link,
+    .nav-item.active > .nav-link .nav-text {
+      color: var(--on-dark-color);
     }
 
     .nav-item.active > .nav-link {
       font-weight: bold;
     }
 
-    /* 目前這一列：再深一層（疊在父塊 7% 上約 20%，沒有父塊時 14%），左緣加 4px 品牌紅條（與手機選單的目前項目同一套語言） */
+    /* 目前這一列：再深一層（疊在章節底色上），左緣紅條與手機選單的目前項目是同一套語言 */
     .nav-item.active-current > .nav-link {
-      background: rgb(255 255 255 / 0.14);
-      box-shadow: inset 4px 0 0 var(--main-color);
-    }
-
-    .nav-link:hover,
-    .active > .nav-link,
-    .active-current,
-    .active > .nav-link .nav-text {
-      color: var(--on-dark-color);
+      background: var(--on-dark-active-color);
+      box-shadow: var(--current-bar);
     }
 
     .nav-number {
@@ -267,7 +264,6 @@
   .back-to-top {
     align-items: baseline;
     border: 0;
-    border-radius: 0;
     color: var(--on-dark-color);
     column-gap: 8px;
     cursor: pointer;
@@ -298,20 +294,16 @@
     }
 
     > span {
-      color: var(--main-on-dark);
-      font-size: 1.375rem;
-      font-weight: 700;
       grid-area: 1 / 3;
-      line-height: 1;
     }
 
     /* 軌道與已讀進度 */
     &::after {
       background:
         linear-gradient(var(--main-on-dark) 0 0) left / var(--progress, 0%) 100% no-repeat,
-        rgb(255 255 255 / 0.2);
+        var(--on-dark-line-color);
       content: '';
-      grid-area: 2 / 1 / 3 / 4;
+      grid-column: 1 / -1;
       height: 3px;
     }
   }

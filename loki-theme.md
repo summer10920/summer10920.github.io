@@ -45,7 +45,7 @@ CSS 用原生巢狀語法（`.a { .b { } }`），現代瀏覽器都支援，不�
 
 ## 顏色與無障礙（WCAG AA）
 
-配色是**冷灰藍（slate）搭配血紅點綴**。紅色 `#e91061` 只當點綴，不整塊使用（整塊紅看起來像警告提示）：標題文字、引用、側欄文字、表格行內碼都是灰藍系；紅色只出現在連結、行內碼文字、章節編號、標題的線條（h1、h3 底線上的短線，h2、h4 的左側粗線，h5 的虛線底線）、頁首選單滑過與目前項目的底線、頁首與頁尾的細條這類線條與小面積，不做成色塊。黑色只用在大面積深色區塊（側欄、頁尾、頁首遮罩），而且是帶藍的炭灰（`#2b323a`、`#37404a`），不用純黑。新增樣式時延續這兩個原則。唯一的例外是分類總覽頁：每個領域卡片左側的直排書背是領域色的小面積色塊（前端紅 `#d40f58`、後端與資料庫青 `#1f7a7a`、課程與考試靛 `#3d4fa3`、工具與其他赭 `#8f5f0f`，變數是 `--cat-*`），色塊上白字與白底上同色文字的對比都在 5:1 以上；沒有對應顏色的領域退回深炭灰。領域靠連結的 `href` 結尾對應顏色，新增領域時要在 `page-archive.css` 補一條 `:has(> .category-list-link[href$=...])`。
+配色是**冷灰藍（slate）搭配血紅點綴**。紅色 `#e91061` 只當點綴，不整塊使用（整塊紅看起來像警告提示）：標題文字、引用、側欄文字、表格行內碼都是灰藍系；紅色只出現在連結、行內碼文字、章節編號、標題的線條（h1、h3 底線上的短線，h2、h4 的左側粗線，h5 的虛線底線）、頁首選單滑過與目前項目的底線、頁首與頁尾的細條這類線條與小面積，不做成色塊。黑色只用在大面積深色區塊（側欄、頁尾、頁首遮罩），而且是帶藍的炭灰（`#2b323a`、`#37404a`），不用純黑。新增樣式時延續這兩個原則。唯一的例外是分類總覽頁：每個領域卡片左側的直排書背是領域色的小面積色塊，顏色是 `variables.css` 的 `--cat-*`，書背上的白字與白底上的同色文字對比都在 5:1 以上；沒有指定顏色的領域退回深炭灰。領域靠連結 `href` 的結尾對應顏色，新增領域時要在 `page-archive.css` 補一條 `:has(> .category-list-link[href$=...])`。
 
 品牌紅直接當文字或配白字底，對比略低於 AA 的 4.5:1（對淺底 4.04、白字 4.46），所以**文字一律用 `base/variables.css` 裡依底色分開的衍生色**，`#e91061` 本身只用在非文字（色條、圖示、邊框、捲軸）：
 
@@ -89,7 +89,7 @@ CSS 用原生巢狀語法（`.a { .b { } }`），現代瀏覽器都支援，不�
 | 頁尾外觀、計數容器顯示 | `loki-theme/footer.css` | 深色底、品牌色上緣、版權獨占第一行、統計用文字標籤；頁尾不參與主題的進場動畫 |
 | 頁面撐滿視窗高度（頁尾貼底） | `loki-theme/layout.css` | `body` 用 flex，`main` 吃掉剩餘高度 |
 | 程式碼視窗檔名標題列 | `loki-theme/code-window.css` | 正常排版、長路徑可在 `/` 後換行 |
-| 側欄目錄展開高度 | `loki-theme/sidebar.css` | 子清單多留 10px |
+| 側欄目錄、回頂端、本站概要 | `loki-theme/sidebar.css` | 目錄無底線、以淡白底與左緣紅條標示目前章節；回頂端是細進度條加紅色百分比；概要是檔案卡加整列外部連結 |
 | Google 字型、`loki.css` | `source/_data/head.njk` | `custom_file_path.head` |
 | 文字雲套件、`loki-theme.js` | `source/_data/body-end.njk` | `custom_file_path.bodyEnd` |
 | 橫幅畫布與文字雲、計數千分位、程式碼檔名斷行、回頂端進度、資訊列冒號換「×」 | `source/assets/js/loki-theme.js` | 站台所有的 JS，一個檔案 |
@@ -111,7 +111,7 @@ CSS 用原生巢狀語法（`.a { .b { } }`），現代瀏覽器都支援，不�
 | `layout/_third-party/statistics/busuanzi-counter.njk` | 計數腳本換成 vercount | `vendors.busuanzi` 設成 `https://vercount.one/js` |
 | `source/css/_common/outline/footer/index.styl` | 拿掉計數容器載入前的隱藏規則 | `loki-theme/footer.css` 把容器設回 `display: inline` |
 | `source/css/_variables/base.styl` | 品牌色、字級、行高、內容寬度 | `loki-theme.styl` |
-| `source/js/utils.js` | 回頂端 `--progress`、側欄目錄高度加 10px | `loki-theme.js` 設 `--progress`；`loki-theme/sidebar.css` 用 `calc()` 多加 10px |
+| `source/js/utils.js` | 回頂端 `--progress`、側欄目錄高度加 10px | `loki-theme.js` 設 `--progress`；目錄高度的 10px 已隨目錄改版移除（`sidebar.css` 不再碰 `.nav-child` 的高度） |
 
 另外，`utils.js` 原本有一行寫成 `parseInt(..., 10 + 10)`，等於用 20 進位解析，看起來是手誤，重構時沒有保留。
 
@@ -131,12 +131,13 @@ CSS 用原生巢狀語法（`.a { .b { } }`），現代瀏覽器都支援，不�
 | `custom_file_path` 四項 | 新版仍支援 `head`、`footer`、`bodyEnd`、`variable` |
 | 全部 CSS | 主題的 CSS 變數：`--highlight-background`（`--main-color` 等是站台自己在 `base/variables.css` 定義的；`--link-color` 與主題同名，覆蓋它會影響主題所有連結） |
 | `loki-theme/layout.css` | `<body>` 的直接子層結構：`.headband`、`main`、`footer`；`.header`、`.main-inner`（主題在 768～840px 把它們固定成 800px，這裡限制不超過視窗）；`.pagination .page-number.current` |
-| `loki-theme/header.css` | `.main > .column`、`header.header`、`.site-brand-container`（含手機版的 `.toggle-line`）、`.site-nav .main-menu`；`#lokiBanner` 由 `loki-theme.js` 建立 |
-| `loki-theme/sidebar.css` | `.sidebar-toggle`、`.github-corner`、`.headband`、`.sidebar-panel-container`、`.back-to-top`（`--progress`）、`.post-toc .nav .active > .nav-child`（主題寫入的 `--height`） |
+| `loki-theme/header.css` | `.main > .column`、`header.header`、`.site-brand-container`（含 `.site-nav-toggle`、`.site-nav-right`、`.site-meta`、`.site-title`、`.site-subtitle`、手機版的 `.toggle-line`）、`.site-nav .main-menu .menu-item(-active)`、`.badge`；`#lokiBanner` 由 `loki-theme.js` 建立 |
+| `loki-theme/sidebar.css` | `.sidebar-toggle`、`.github-corner`、`.headband`、`.sidebar-inner`（左右內距 10px，容器用負邊界抵銷）、`.sidebar-panel-container`；目錄：`ol.nav > li.nav-item.nav-level-N`（`.active`、`.active-current`）`> a.nav-link`、`.nav-number`；回頂端：`.back-to-top` 內的 `<i>` 與 `<span>`（改寫了主題原本的 `::before` 進度填色並接管 `::after`，`--progress` 由 `loki-theme.js` 設定，「回到頂端」四個字寫在 CSS `content`）；概要：`.site-overview-wrap > .site-author`（`.site-author-image` 等）、`.site-state-item(-count / -name)`、`.links-of-author(-item)`（含主題放在連結前的 `::before` 圓點） |
 | `loki-theme/footer.css`、`inject/loki-theme.njk` | `theme.footer.icon.name`、`theme.footer.since`、`config.author`；`.footer-inner` 是 flex（才能用 `order`）；`.wordcount`、`.busuanzi-count`、`.post-meta-item` 以及各項目的 `[title]` 屬性（當統計的文字標籤）；`.use-motion .footer`；`#busuanzi_container_site_uv / _pv` |
 | `loki-theme/post-header.css` | `.posts-expand header.post-header`、`.post-title`、`.post-meta-container`、`a.post-edit-link` |
 | `loki-theme/page-home.css` | `.main-inner.index.posts-expand .post-block`、`article.post-content`、`a.fancybox` |
-| `loki-theme/page-archive.css` | `.main-inner.page / .archive / .category`、`.posts-collapse`、`.category-all`、`.collection-title`、`.collection-year` |
+| `loki-theme/page-archive.css` | `.main-inner.page / .archive / .category`、`.posts-collapse`、`.category-all`、`.collection-title`、`.collection-year`；分類總覽：`.category-list(-item / -link / -count / -child)`，領域顏色靠領域連結 `href` 的結尾比對 |
+| `loki-theme/page-tags.css` | `.tag-cloud-tags > a.tag-cloud-0 … 10`；主題在每個標籤上寫的行內 `font-size`（手機版要用 `!important` 才蓋得過） |
 | `loki-theme/page-post.css`、`post-table.css`、`post-inline.css` | `.main-inner.post.posts-expand .post-body`、`.tabs`、`.note`、`.headerlink`、`div.table-container` |
 | `loki-theme/code-window.css` | `figure.highlight`、`figcaption`、`.code-lang`、`.table-container` |
 | `loki-theme.js` | `.main > .column`、`.back-to-top`、`figure.highlight figcaption`、`#busuanzi_value_*`、`.post-meta-container .post-meta-item-text`（結尾的冒號換成 `.loki-meta-sep`） |

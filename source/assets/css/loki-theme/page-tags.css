@@ -22,11 +22,6 @@
     text-underline-offset: 4px;
     transition: color var(--transition-fast);
 
-    &:hover {
-      text-decoration: underline;
-      text-decoration-thickness: 2px;
-    }
-
     /* 中等：深炭 */
     &:is(.tag-cloud-4, .tag-cloud-5, .tag-cloud-6, .tag-cloud-7) {
       color: var(--text-strong-color);
@@ -39,27 +34,32 @@
       font-weight: 700;
     }
 
+    /* 寫在最後，才蓋得過上面各級的顏色 */
     &:hover {
       color: var(--main-hover-color);
+      text-decoration: underline;
       text-decoration-color: var(--main-color);
+      text-decoration-thickness: 2px;
     }
   }
 }
 
-/* 手機：主題的行內字級最大到 27px，加上粗體很壓版面；窄螢幕改成三級固定字級（行內樣式要用 !important 才蓋得過） */
+/* 手機：主題的行內字級最大到 27px，加上粗體很壓版面；窄螢幕改成三級固定字級。
+   行內樣式只有 !important 蓋得過，所以只在這裡用一次，字級由 --fs 決定。 */
 @media (max-width: 767px) {
   .main-inner.page .tag-cloud-tags {
     gap: 6px 14px;
 
     a {
-      font-size: 0.8125rem !important;
+      --fs: 0.8125rem;
+      font-size: var(--fs) !important;
 
       &:is(.tag-cloud-4, .tag-cloud-5, .tag-cloud-6, .tag-cloud-7) {
-        font-size: 1rem !important;
+        --fs: 1rem;
       }
 
       &:is(.tag-cloud-8, .tag-cloud-9, .tag-cloud-10) {
-        font-size: 1.1875rem !important;
+        --fs: 1.1875rem;
       }
     }
   }

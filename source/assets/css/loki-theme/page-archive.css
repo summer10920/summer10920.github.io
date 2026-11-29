@@ -7,8 +7,8 @@
 /* 分類總覽：第一層（領域）是一張卡片，左側是領域色的直排書背（領域名稱直書、篇數在底部），
    右側把第二層（技術）排成條列，篇數靠右對齊。每個領域一個色相（--cat-*），沒有指定的領域用深炭灰。
    技術超過 5 個的領域（目前是前端）獨占一整列、條列分兩欄；同一列的卡片等高。欄數隨視窗自動增減，手機為單欄。
-   依賴：.category-list > .category-list-item > .category-list-link / .category-list-count，
-         第二層的 .category-list-child，以及領域連結的 href 結尾（用來對應顏色）。 */
+   依賴：.category-list > .category-list-item > .category-list-link / .category-list-count、
+         第二層的 .category-list-child；領域顏色靠領域連結的 href 結尾對應（新增領域要在下面補一條 :has）。 */
 .main-inner.page.posts-expand {
   .category-all > .category-list {
     display: grid;
@@ -19,13 +19,14 @@
     > .category-list-item {
       --domain: var(--dark-surface);
       --domain-text: var(--text-color);
+      --spine-w: 48px; /* 書背寬度 */
       position: relative;
       display: grid;
-      grid-template-columns: 48px minmax(0, 1fr);
+      grid-template-columns: var(--spine-w) minmax(0, 1fr);
       grid-template-rows: 1fr auto;
       margin: 0;
       background:
-        linear-gradient(var(--domain) 0 0) left / 48px 100% no-repeat,
+        linear-gradient(var(--spine-bg, var(--domain)) 0 0) left / var(--spine-w) 100% no-repeat,
         var(--surface-color);
       border: 1px solid var(--border-color);
 
@@ -71,20 +72,17 @@
         text-align: center;
         writing-mode: vertical-rl;
         justify-self: center;
-        transition: background-color var(--transition-fast);
 
         /* 讓整條書背都能點，不只是文字本身 */
         &::after {
           content: '';
           position: absolute;
           inset: 0 auto 0 0;
-          width: 48px;
+          width: var(--spine-w);
         }
       }
       &:has(> .category-list-link:hover) {
-        background:
-          linear-gradient(color-mix(in srgb, var(--domain), #000 20%) 0 0) left / 48px 100% no-repeat,
-          var(--surface-color);
+        --spine-bg: color-mix(in srgb, var(--domain), var(--text-strong-color) 20%);
       }
 
       /* 領域的總篇數：書背底部的白色數字 */

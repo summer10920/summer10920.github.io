@@ -14,7 +14,6 @@
   --main-text-color: #cc0e55; /* 淺底上的紅色文字：對 #f2f4f6 5.06:1、對白 5.58:1 */
   --main-hover-color: #a80d53; /* 紅色文字滑過時再加深：對 #f2f4f6 6.69:1 */
   --main-on-dark: #ff6aa2; /* 深底上的紅色文字：對 #2b323a 4.84:1、對 #282c34 5.22:1（與 loki-theme.styl 的 $sidebar-highlight 同值，改一邊要改另一邊） */
-  --main-deep-color: #bb1352; /* 品牌紅的深一階：回頂端進度條漸層的中間色 */
 
   /* ---- 冷灰藍：文字 ---- */
   --text-color: #2b333b; /* 內文：對 #f2f4f6 11.6:1 */
@@ -26,6 +25,10 @@
   --on-dark-text-color: #c4ccd4; /* 頁尾文字：對 #2b323a 8.0:1 */
   --on-dark-label-color: #a3adb8; /* 頁尾標籤：對 #2b323a 5.7:1 */
   --on-dark-badge-color: rgba(255, 255, 255, 0.2); /* 深色底上的半透明徽章底 */
+  --on-dark-line-color: var(--on-dark-badge-color); /* 深色底上的分隔線與進度軌道 */
+  --on-dark-hover-color: rgb(255 255 255 / 0.08); /* 深色底上的滑過底色，也當目前章節的整塊底色 */
+  --on-dark-active-color: rgb(255 255 255 / 0.15); /* 深色底上「目前項目」的底色 */
+  --current-bar: inset 4px 0 0 var(--main-color); /* 「目前項目」的左緣紅條（手機選單、側欄目錄共用） */
 
   /* ---- 冷灰藍：表面 ---- */
   --main-bg-color: #f2f4f6; /* 頁面底色 */
@@ -34,7 +37,6 @@
   --chip-bg-color: #e4e8ec; /* 淺色小標籤與行內碼底 */
   --chip-border-color: #cfd6dc;
   --chip-line-color: #b9c2cb; /* 日期標籤的底邊線 */
-  --border-strong-color: #7d8894; /* 需要看得見的框線（分類標籤），對白 3.6:1 */
   --icon-muted-color: #78838f; /* 標籤裡的圖示 */
   --surface-soft-color: #fcfcfc; /* 提示框的底色，比卡片白略淡一階 */
   --dark-surface: #2b323a; /* 側欄、頁尾、深色小標籤 */
