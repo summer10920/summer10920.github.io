@@ -8,6 +8,7 @@ tag:
   - Angular
   - RxJS
 date: 2027-03-25 12:00:00
+updated: 2027-03-25 12:00:00
 ---
 
 ![](assets/images/banner/angular.png)

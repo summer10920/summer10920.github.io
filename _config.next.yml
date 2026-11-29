@@ -23,6 +23,7 @@ menu:
 menu_settings:
   badges: true
 
+
 sidebar:
   width_expanded: 360
   padding: 20
