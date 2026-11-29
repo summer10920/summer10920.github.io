@@ -142,17 +142,82 @@
   }
 }
 
-/* 手機：選單改成直式排列 */
+/* 手機：標題列緊湊化，選單改成直式排列。
+   - 漢堡與搜尋圖示跟標題同一行（高度等於標題行高）、各佔兩側固定寬度，標題長度再怎麼變都不會撞到圖示。
+   - 標題字級隨視窗縮小（最小 1.2rem），副標題在下一行。
+   - 選單收合時高度是 0，但主題給它的上方留白與 header 的 gap 仍會佔空間，這裡拿掉，展開時由 .main-menu 內距撐出間距。 */
 @media (max-width: 767px) {
   .main > .column {
     header.header {
-      .site-nav .main-menu {
-        display: block;
-        text-align: center;
+      gap: 0;
+      padding: 1.1rem 0 1.15rem;
 
-        .menu-item a {
-          display: flex;
+      .site-brand-container {
+        align-items: flex-start;
+        padding: 0 0.5rem;
+
+        .site-nav-toggle,
+        .site-nav-right {
+          align-items: center;
+          align-self: flex-start;
+          flex: 0 0 2.75rem;
+          height: 2.25rem;
           justify-content: center;
+        }
+
+        .site-meta {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .site-title {
+          font-size: clamp(1.2rem, 5.6vw, 1.5rem);
+          letter-spacing: 0.12em;
+          line-height: 2.25rem;
+        }
+
+        .site-subtitle {
+          font-size: 0.8125rem;
+          margin-top: 0;
+        }
+      }
+
+      .site-nav {
+        align-self: stretch;
+        padding-top: 0;
+
+        /* 主題給展開的選單上下各一條 #ddd 細線，疊在遮罩上太刺眼，改成半透明白並鋪滿整列 */
+        .main-menu {
+          border-color: rgb(255 255 255 / 0.25);
+          display: block;
+          padding-top: 0.75rem;
+          text-align: center;
+          width: 100%;
+
+          /* 選單鋪滿整列後，項目要自己置中，篇數徽章貼在文字旁（不被主題推到最右邊） */
+          /* 目前所在項目：整列半透明白底＋左緣紅條（取代桌面版的底線）；滑過／按下只有淡白底 */
+          .menu-item a {
+            border-bottom-color: transparent;
+            display: flex;
+            justify-content: center;
+            padding: 0.7rem 0.25rem;
+
+            &:hover,
+            &:active {
+              background: rgb(255 255 255 / 0.1);
+              border-bottom-color: transparent;
+            }
+
+            &.menu-item-active {
+              background: rgb(255 255 255 / 0.16);
+              border-bottom-color: transparent;
+              box-shadow: inset 4px 0 0 var(--main-color);
+            }
+
+            .badge {
+              margin-left: 0;
+            }
+          }
         }
       }
     }
