@@ -32,6 +32,7 @@
 
   /* 目錄與概覽的捲動區：限制高度並換成細的品牌色捲軸 */
   .sidebar-panel-container {
+    margin: 0 -10px; /* 抵銷 .sidebar-inner 的左右內距，讓目錄列的底色與紅條鋪滿側欄寬（容器會裁掉往外拉的內容，所以要拉在這一層） */
     max-height: calc(100vh - 200px);
 
     &::-webkit-scrollbar {
@@ -41,15 +42,6 @@
     &::-webkit-scrollbar-thumb {
       background-color: var(--main-color);
       border-radius: 2px;
-    }
-
-    /* 目前閱讀到的目錄項目加粗 */
-    .nav-item.active {
-      padding-bottom: 10px;
-
-      a {
-        font-weight: bold;
-      }
     }
   }
 
@@ -63,7 +55,200 @@
     }
   }
 
+  /* 本站概要：左對齊的檔案卡＋整列外部連結。
+     - 上半：寬版方形頭像（左緣品牌紅條）、名稱、簽名檔、三個統計（紅色數字，仍是連結）。
+     - 下半：GitHub、E-Mail、CodePen、YouTube 各一整列（圖示、文字、↗），滑過淡白底；列要鋪滿側欄寬，所以這個面板自己不留左右內距。
+     依賴：.site-overview-wrap > .site-author（img.site-author-image、.site-author-name、.site-description）、
+           .site-state-wrap > nav.site-state > .site-state-item > a（.site-state-item-count、.site-state-item-name）、
+           .links-of-author > .links-of-author-item > a > i。 */
+  .site-overview-wrap {
+    padding: 0;
+  }
+
+  .site-author {
+    padding: 0 20px;
+    text-align: left;
+
+    .site-author-image {
+      border: 0;
+      border-left: 4px solid var(--main-color);
+      border-radius: 0;
+      box-sizing: border-box;
+      display: block;
+      height: 110px;
+      margin: 0 0 14px;
+      mask-image: linear-gradient(to right, #000 75%, transparent); /* 右側漸層淡出成透明，融進深色側欄（紅條在最左側，不受影響） */
+      max-width: none;
+      object-fit: cover;
+      object-position: center 80%; /* 寬版裁切時保留圖片底部 */
+      padding: 0;
+      width: 100%;
+    }
+
+    .site-author-name {
+      color: var(--on-dark-color);
+      font-size: 1.125rem;
+      font-weight: 700;
+      margin: 0;
+      text-align: left;
+    }
+
+    .site-description {
+      color: var(--muted-on-dark);
+      font-size: 0.75rem;
+      margin: 3px 0 14px;
+      text-align: left;
+    }
+  }
+
+  .site-state-wrap {
+    margin: 0 0 16px;
+    padding: 0 20px;
+
+    .site-state {
+      display: flex;
+      gap: 22px;
+      justify-content: flex-start;
+    }
+
+    .site-state-item {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      text-align: left;
+
+      a {
+        align-items: baseline;
+        border-bottom: 0;
+        display: flex;
+        gap: 6px;
+
+        &:hover .site-state-item-name {
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+      }
+    }
+
+    .site-state-item-count {
+      color: var(--main-on-dark);
+      font-size: 1.375rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .site-state-item-name {
+      color: var(--muted-on-dark);
+      font-size: 0.75rem;
+    }
+  }
+
+  .links-of-author {
+    border-top: 1px solid rgb(255 255 255 / 0.15);
+    display: block;
+    margin: 0;
+    padding-top: 6px;
+
+    .links-of-author-item {
+      display: block;
+      margin: 0;
+    }
+
+    a {
+      align-items: center;
+      border-bottom: 0;
+      color: var(--on-dark-soft-color);
+      display: flex;
+      font-size: 0.875rem;
+      gap: 12px;
+      line-height: 1.4;
+      margin: 0;
+      padding: 10px 20px;
+      transition: background-color var(--transition-fast);
+
+      /* 主題在每個連結前面放一顆彩色小圓點，圖示已經夠辨識，拿掉 */
+      &::before {
+        display: none;
+      }
+
+      /* 外部連結提示 */
+      &::after {
+        color: var(--muted-on-dark);
+        content: '↗';
+        margin-left: auto;
+      }
+
+      i {
+        color: var(--muted-on-dark);
+        font-size: 1.125rem;
+        text-align: center;
+        width: 1.25rem;
+      }
+
+      &:hover {
+        background: rgb(255 255 255 / 0.07);
+        color: var(--on-dark-color);
+
+        i,
+        &::after {
+          color: var(--on-dark-color);
+        }
+      }
+    }
+  }
+
+  /* 文章目錄：沒有任何線條，位置只靠底色、粗細與左緣紅條表示。
+     列的底色要鋪滿側欄寬（捲動容器已抵銷 .sidebar-inner 的左右內距），內距改由連結自己給。
+     - 目前所在的章節（含子章節）整塊淡白底 7%；其中目前這一列再疊深到 14%，並加粗。
+     - 滑過只有 6% 淡白底。
+     依賴：ol.nav > li.nav-item.nav-level-N（.active = 目前章節與其祖先，.active-current = 最深一層）> a.nav-link。 */
   .post-toc .nav {
+    padding: 0;
+
+    .nav-child {
+      padding: 0;
+    }
+
+    .nav-link {
+      border-bottom: 0;
+      display: block;
+      overflow: hidden; /* 標題太長時以省略號收尾，不要被側欄邊緣切掉 */
+      padding: 6px 20px;
+      text-overflow: ellipsis;
+      transition: background-color var(--transition-fast);
+      white-space: nowrap;
+
+      &:hover {
+        background: rgb(255 255 255 / 0.06);
+      }
+    }
+
+    /* 子章節縮排（編號與文字一起內縮） */
+    .nav-level-2 > .nav-link {
+      font-size: 0.8125rem;
+      padding-left: 36px;
+    }
+
+    .nav-level-3 > .nav-link {
+      font-size: 0.8125rem;
+      padding-left: 52px;
+    }
+
+    /* 目前章節：有子章節時整塊淡白底；父章節標題加粗 */
+    .nav-item.active:has(> .nav-child) {
+      background: rgb(255 255 255 / 0.07);
+    }
+
+    .nav-item.active > .nav-link {
+      font-weight: bold;
+    }
+
+    /* 目前這一列：再深一層（疊在父塊 7% 上約 20%，沒有父塊時 14%），左緣加 4px 品牌紅條（與手機選單的目前項目同一套語言） */
+    .nav-item.active-current > .nav-link {
+      background: rgb(255 255 255 / 0.14);
+      box-shadow: inset 4px 0 0 var(--main-color);
+    }
+
     .nav-link:hover,
     .active > .nav-link,
     .active-current,
@@ -76,29 +261,58 @@
     }
   }
 
-  /* 回頂端按鈕：同時當閱讀進度條，用 --progress 控制漸層填滿的寬度 */
+  /* 回頂端：一個按鈕兼閱讀進度。
+     上一行「↑ 回到頂端」靠左、百分比放大成紅色數字靠右，下面一條 3px 細軌道，已讀到的部分用 --progress 填色。
+     依賴：.back-to-top 內有 <i class="fa-arrow-up"> 與 <span>百分比</span>，--progress 由主題設定。 */
   .back-to-top {
-    border: var(--main-on-dark) 1px solid;
-    margin: 20px 0;
-    border-radius: 5px;
+    align-items: baseline;
+    border: 0;
+    border-radius: 0;
     color: var(--on-dark-color);
-    position: relative;
-    line-height: 1.5;
+    column-gap: 8px;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    margin: 20px 0 0;
+    padding: 0;
+    row-gap: 8px;
 
+    > i {
+      font-size: 0.8125rem;
+      grid-area: 1 / 1;
+    }
+
+    /* 文字：用 ::before 補上（原本只有箭頭圖示與百分比） */
     &::before {
+      background: none;
+      content: '回到頂端';
+      font-size: 0.8125rem;
+      grid-area: 1 / 2;
+      justify-self: start;
+      position: static;
+    }
+
+    &:hover::before {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    > span {
+      color: var(--main-on-dark);
+      font-size: 1.375rem;
+      font-weight: 700;
+      grid-area: 1 / 3;
+      line-height: 1;
+    }
+
+    /* 軌道與已讀進度 */
+    &::after {
+      background:
+        linear-gradient(var(--main-on-dark) 0 0) left / var(--progress, 0%) 100% no-repeat,
+        rgb(255 255 255 / 0.2);
       content: '';
-      background: linear-gradient(var(--main-color) 0%, var(--main-deep-color) 25%, var(--main-color) 70%);
-      position: absolute;
-      left: 0;
-      right: calc(100% - var(--progress));
-      top: 0;
-      bottom: 0;
-      z-index: -1;
+      grid-area: 2 / 1 / 3 / 4;
+      height: 3px;
     }
   }
-}
-
-/* 文章目錄：主題用 --height 決定展開高度，這裡在它之上多留 10px，避免最後一項被切到 */
-.post-toc .nav .active > .nav-child {
-  height: calc(var(--height, 0px) + 10px);
 }
