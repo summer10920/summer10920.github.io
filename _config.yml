@@ -43,7 +43,9 @@ filename_case: 0
 render_drafts: false
 post_asset_folder: false
 relative_link: false
-future: true
+# false：正式建置（pnpm build／CI）不輸出未來 date 的文章；到點後由排程重建上架。
+# 本機預覽用 pnpm start（會再合併 _config.local.yml，改為顯示未來文）。
+future: false
 highlight:
   enable: true
   line_number: false

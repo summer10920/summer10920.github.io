@@ -1,0 +1,3 @@
+# 只給本機 `pnpm start` 合併載入；CI／`pnpm build` 不讀這份。
+# 正式站仍依 _config.yml 的 future: false 排程上架。
+future: true

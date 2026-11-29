@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.10.1",
   "scripts": {
-    "start": "hexo server",
+    "start": "hexo server --config _config.yml,_config.local.yml",
     "restart": "hexo clean && hexo generate",
     "build": "hexo generate",
     "clean": "hexo clean",

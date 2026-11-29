@@ -1,23 +1,27 @@
 ---
-title: "TypeScript 4：基礎"
+title: "TypeScript 4：基礎型別、Class 與 tsconfig"
 categories:
   - 前端
   - TypeScript
 tag:
-  - JavaScript
   - TypeScript
+  - JavaScript
 date: 2021-08-25 13:31:03
+updated: 2026-11-29 13:30:00
 ---
-![](assets/images/VL6vpbF.png)
-如名般的 Type Script（類型腳本語言），微軟所提供的一種超集 JavaScript 之程式語言，可當作具有 type 類型系統的 JavaScript。主要是解決 JavaScript 的動態 type 設計不良所存在，可以當做它是一種 JS 預處理前置作業的檢查類型無誤後透過編譯 complier 後轉為 JavaScript。TypeScript 的語法可以使用純 JavaScript 來編寫，兩者差異就只是 type 的補足完整宣告。
+
+![](assets/images/banner/typescript.png)
+
+TypeScript 是微軟推出的 JavaScript 超集，在語言裡補上靜態型別系統。它先在編譯期（compiler）檢查型別，再輸出成可執行的 JavaScript；語法大多仍能用純 JavaScript 來寫，差異主要在型別宣告。
+
 <!-- more -->
 
 {% note warning %}
 **版本提醒**
-本文約 2021 年整理，未釘住精確 patch；語法與 `tsconfig` 氛圍對應 **TypeScript 4.x**。現行 TypeScript 已是 5.x，基礎型別觀念大多仍適用，新語法與預設行為請以官方文件為準。
+本文約 2021 年整理，語法與 `tsconfig` 氛圍對應 TypeScript 4.x，不是現行主流。新專案請改讀 TypeScript 7.0.2 系列，從 {% post_link typescript-7-foundations 基礎：Types、Unions 與 Narrowing %} 開始；其餘還有 {% post_link typescript-7-typesystem 型別系統進階 %}、{% post_link typescript-7-projects 專案組織 %}、{% post_link typescript-7-production 上線與驗證 %}、{% post_link typescript-7-tsconfig-cheatsheet tsconfig 速查 %}。本文仍可作維護 4.x 舊專案的參考。
 {% endnote %}
 
-由於 JavaScript 原本誕生作為簡單的腳本語言，隨著主流性發展導致原本語意單調設計上的引起錯亂，舉例來說：
+由於 JavaScript 原本誕生作為簡單的腳本語言，隨著主流性發展，早期偏寬鬆的語意容易引起錯亂，舉例來說：
 
 ```js
 console.log("" == 0, 1 < 5 < 3, 5 * undefined);
@@ -27,25 +31,25 @@ const obj = { ba: 10 }
 const val = obj.baa * 100; /*因打錯字所產生不存在的變數，卻不會出現錯誤，且內容為 NaN 仍繼續執行*/
 ```
 
-因此修正 JS 的語意類型的前置作業就是 TypeScript 的存在目標。TypeScript 的存在來自於 JavaScript 的問題性改善：
+因此，把型別檢查當成 JavaScript 的前置作業，就是 TypeScript 要解決的目標。它主要補上這幾點：
 
-1. 靜態類型 Static Type 檢查
-由於 JavaScript 採用動態方式特別自由不受限制，容易發生預期以外之型態結果（如上面範例）；TypeScript 採用靜態類型模式，在使用變數時就必須指定類型做為指定並檢查。
-2. 變數領域規劃
-JavaScript 的變數只能作為全域變數或區間變數使用，無法在某物件或類別 class 內使用。
-3. 物件導向邏輯不同
-JavaScript 的物件導向觀念採用獨特的原生鍊 Prototype Based 類型並非屬於程式領域中正規的 Class Based 之觀念（但在 ES6 版本已出現）。因此很多程式設計者無法套用原本已熟悉的物件導向觀念做功能使用；TypeScript 則可使用 Class Based 觀念並加以使用，像是 classs 繼承與介面等正規物件導向功能，更適合大型專案開發所用。
+1. 靜態類型（Static Type）檢查  
+由於 JavaScript 採用動態型別、特別自由，容易出現預期以外的型態結果（如上面範例）；TypeScript 採用靜態類型模式，在使用變數時就指定並檢查類型。
+2. 變數領域規劃  
+JavaScript 的變數主要落在全域或區塊範圍；TypeScript 搭配 class／module 後，較容易把狀態收進物件或模組裡管理。
+3. 物件導向邏輯不同  
+JavaScript 的物件導向採 Prototype Based，並非傳統 Class Based（雖 ES6 已有 `class` 語法）。TypeScript 則能用較接近 Class Based 的繼承與介面，寫大型專案時較直覺。
 
 # 安裝
-可從 [官方網站](https://www.typescriptlang.org/zh/) 深入了解並下載，這裡使用 npm 來獲得安裝 (Node.js)。
+可從 [官方網站](https://www.typescriptlang.org/zh/) 深入了解並下載，這裡使用 npm 來安裝（需有 Node.js）。
 
 ```npm npm
 npm install typescript -g
 ```
->這裡需引數 g 來安裝到主機上而不是專案目錄下
+> 這裡需加 `-g`，安裝到主機全域，而不是專案目錄下。
 
 ## 執行
-試著在專案內新增一筆檔案 `test.ts`，跟著輸入以下代碼準備轉檔
+試著在專案內新增一個檔案 `test.ts`，跟著輸入以下程式碼準備轉檔
 
 ```ts test.ts
 class loki {
@@ -63,7 +67,7 @@ document.write(msg.print());
 ```
 
 ### 直接使用 tsc 指令
-直接單純的使用 TSC 模組來完成指定檔案轉換，後透過終端機指令 `tsc test.tsc` 會進行編譯成 `test.js` 。另外提供直接用 ES6 方式寫的差別做比對：
+直接用 tsc 把指定檔案轉換；在終端機執行 `tsc test.ts` 會編譯成 `test.js`。另外用 ES6 寫法做比對：
 
 {% tabs tsvsjs %}
 <!-- tab test.js <br>(TypeScript to JavaScript)-->
@@ -102,16 +106,16 @@ document.write(msg.print());
 <!-- endtab -->
 {% endtabs %}
 
-從上列可知道以下觀念（觀察 TypeScript 與 JavaScriptES6)：
-- 編寫 class 的程式觀念上，使用 TypeScript 更直覺操作。畢竟原 ES5 寫法不是標準的 class 而是採用函式。雖 ES6 已經支援 Class 了，這裡因 TypeScript 的預設引數為 ES5 語法，但可自行調整此編譯語法引數。
-- TypeScript 主要是協助開發者完成代碼後轉換成 JavaScript 能理解的寫法
-- TypeScript 對於變數的型態宣告有強迫性，這是為了幫助開發者風險降低
-- TypeScript 的主要用途是讓開發者寫得更簡短與穩定，不是為了取代 JavsScript 標準
+從上列可知道以下觀念（觀察 TypeScript 與 JavaScript ES6）：
+- 編寫 class 時，TypeScript 通常更直覺。ES5 其實是用函式模擬；雖 ES6 已支援 `class`，但 TypeScript 預設輸出常仍是較舊的目標，可在設定裡自行調整。
+- TypeScript 主要是協助開發者寫完後，再轉換成 JavaScript 能執行的寫法
+- TypeScript 對變數的型態宣告較嚴格，用來降低風險
+- TypeScript 的主要用途是讓開發者寫得更穩定，不是為了取代 JavaScript 標準
 
-事實上，任何轉檔調整需求都需要專案根目錄下的 TypeScript 設定檔案`tsconfig.json`來控制轉檔細部設定。這裡沒提供則不影響皆依 tsc 預設為輸出。在此試著規劃引數檔。
+事實上，任何轉檔調整需求都需要專案根目錄下的 TypeScript 設定檔案 `tsconfig.json` 來控制轉檔細部設定。沒有提供時不影響，一律依 tsc 預設輸出。在此試著規劃設定檔。
 
-1. 專案目錄下直接建立`tsconfig.json`檔案。可以手動自己建立，也能透過終端指令`tsc --init`完成並會提供引數說明。
-2. `tsconfig.json`的引數非常多，這裡只隨便兩種設定即可，未設定的都以初始值，甚至都不寫也可以。
+1. 專案目錄下直接建立 `tsconfig.json` 檔案。可以手動自己建立，也能透過終端指令 `tsc --init` 完成並會提供選項說明。
+2. `tsconfig.json` 的選項非常多，這裡只隨便兩種設定即可，未設定的都以初始值，甚至都不寫也可以。
 ```json
 {
   "compilerOptions": {
@@ -121,13 +125,13 @@ document.write(msg.print());
 }
 //更多引數詳閱 https://www.staging-typescript.org/tsconfig
 ```
-3. 接著在終端指令輸入`tsc` 就能根據 tsconfig.json 來轉檔，預設會自動對該專案資料夾內所有 ts 或 tsx 檔案為對象。
+3. 接著在終端指令輸入 `tsc` 就能根據 `tsconfig.json` 來轉檔，預設會自動以該專案資料夾內所有 `.ts` 或 `.tsx` 檔案為對象。
 
-### 由 VSCode 提交 tsc 指令
-而 VScode 本身除了支援 TypeScript 語法高量與智能提示，還能進一步透過 tasks 工作排程方式送出 tsc 指令。前提是專案內要存在`tsconfig.json`才能被 VS Code 協助（必要）。
+### 由 VS Code 提交 tsc 指令
+而 VS Code 本身除了支援 TypeScript 語法醒目提示與智能提示，還能進一步透過 tasks 工作排程送出 tsc 指令。前提是專案內要有 `tsconfig.json`，VS Code 才能協助建置（必要）。
 
-- 接著換個方式。改用 VSCode 的 task 功能來執行 tsc。按下<kbd>F1</kbd>來呼叫命令視窗，輸入 task 關鍵字選擇`Task:Configure Task` （工作：設定工作）。
-- 此時因為專案下有 tsconfig.json 檔案，VSCode 會對此檔案產生`建置 build`（一次性轉換）與`監看 watch` （同步轉換）兩種工作指令。
+- 接著換個方式。改用 VS Code 的 task 功能來執行 tsc。按下 <kbd>F1</kbd> 來呼叫命令視窗，輸入 task 關鍵字選擇 `Task: Configure Task`（工作：設定工作）。
+- 此時因為專案下有 `tsconfig.json` 檔案，VS Code 會對此檔案產生 `建置 build`（一次性轉換）與 `監看 watch`（同步轉換）兩種工作指令。
 
 **建置 build**
 1. 選擇 `build 建置` 則會再產生 `.vscode/tasks.json` 記住此工作排程設定。內容如下：
@@ -142,13 +146,12 @@ document.write(msg.print());
         "$tsc"
       ],
       "group": "build",
-      "label": "tsc: 建置 - tsconfig.json",.
-      
+      "label": "tsc: 建置 - tsconfig.json"
     }
   ]
 }
 ```
-2. 現在專案已經綁了一個 Task 工作細節，要執行工作的方式為按下<kbd>CTRL+SHIFT+B</kbd>選取工作即可，選擇剛建立的`tsc: 建置 - tsconfig.json`。
+2. 現在專案已經綁了一個 Task 工作細節，要執行工作的方式為按下 <kbd>CTRL+SHIFT+B</kbd> 選取工作即可，選擇剛建立的 `tsc: 建置 - tsconfig.json`。
 3. 自動彈出終端機並自行執行 tsc -p 指令，同時要求你按下任何按鈕關閉此介面。
 ```shell
 > Executing task: tsc -p d:\github\test\tsconfig.json <
@@ -207,11 +210,11 @@ document.write(msg.print());
   ]
 }
 ```
-2. 這次改執行這個工作項目，按下<kbd>CTRL+SHIFT+B</kbd>選取剛建立的`tsc: 監看 - tsconfig.json`。
+2. 這次改執行這個工作項目，按下 <kbd>CTRL+SHIFT+B</kbd> 選取剛建立的 `tsc: 監看 - tsconfig.json`。
 3. 現在每次對目標檔案 ts 存檔時，就會自動監看變化並同步轉檔。
 
-## tsconfig.json 引數
-這裡列一些值得討論的引數設定（內容隨作者慢慢增加），不設定也沒關係。你可以跳過這篇等到上手環境再回來看。
+## tsconfig.json 選項
+這裡列一些值得討論的選項設定（內容隨作者慢慢增加），不設定也沒關係。你可以跳過這篇等到上手環境再回來看。
 
 | compilerOptions | default Value | Allowed                                                                                               | info                             |
 | --------------- | ------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------- |
@@ -219,12 +222,12 @@ document.write(msg.print());
 | noEmitOnError   | false         | true                                                                                                  | 如果報告了任何錯誤時停止 JS 輸出 |
 
 # 類型判斷方式
-在 TypeScript 領域內，行如其名所有的東西都會有靜態 Type，可分為系統自動判斷與人為手動定義兩種。當你未做任何動作情況下系統會自動判斷可能的 Type 來自動列入除錯考量。但可以的話就自行定義畢竟也可能會出現推論錯誤可能。
+在 TypeScript 領域內，顧名思義所有的東西都會有靜態 Type，可分為系統自動判斷與人為手動定義兩種。當你未做任何動作時，系統會自動判斷可能的 Type 來列入除錯考量。但可以的話就自行定義，畢竟也可能出現推論錯誤。
 
-由於 TypeScript 是 TypeScript 的超集 (superset)，因此在 Typescript 內輸入純 JavaScript 語法也是可行的，只差於在 TypeScript 領域裡會保守的做任何類型檢查並報錯。類型檢查有以下機制：
+由於 TypeScript 是 JavaScript 的超集（superset），因此在 TypeScript 內輸入純 JavaScript 語法也是可行的，只差在 TypeScript 領域裡會保守地做任何類型檢查並報錯。類型檢查有以下機制：
 
 ## 根據推論
-TypeScript 了解 Javascript 的語法因此直接使用 Javascript 來設定類型時 TypeScript 會試著去推理出變數的類型。如下例，第一行沒有告知類型，TypeScript 能推測出屬於字串，接著第二行會出現錯誤，TypeScript 已知道這變數為字串而不能改成數字。
+TypeScript 了解 JavaScript 的語法因此直接使用 JavaScript 來設定類型時 TypeScript 會試著去推理出變數的類型。如下例，第一行沒有告知類型，TypeScript 能推測出屬於字串，接著第二行會出現錯誤，TypeScript 已知道這變數為字串而不能改成數字。
 
 ```ts
 let jsword = "hello World";
@@ -253,16 +256,16 @@ const msg:string="$"+price+"含稅價為：$"+total+"。";
 console.log(msg);
 ```
 
-當然可試著將所有的定義類型移除，TS 程式仍可以正常轉換為 Javascript 不會報錯，這是 TypeScript 透過推論協助出來的。但不要太過於依賴推論功能，如果可以還是想成習慣宣告類型，避免遇到不可預期的邏輯錯誤。
+當然可試著將所有的定義類型移除，TS 程式仍可以正常轉換為 JavaScript 不會報錯，這是 TypeScript 透過推論協助出來的。但不要太過於依賴推論功能，如果可以還是想成習慣宣告類型，避免遇到不可預期的邏輯錯誤。
 
 # 類型
 JavaScript 的型別分為兩種：原始資料類型（Primitive data types）和物件類型（Object types）。
 
 ## 原始類型 Primitive Types
-又稱呼資料類型 Data Types，目前已看過 number,string,boolean,any 這四種基本類型的出現，我們接著詳細介紹類型與規則。但注意不要跟 JavaScript 原生的內建物件搞混，舉例來說`boolean vs new Boolean()`，或`number vs new Number()`。
+又稱作資料類型 Data Types，目前已看過 number、string、boolean、any 這四種基本類型的出現，我們接著詳細介紹類型與規則。但注意不要跟 JavaScript 原生的內建物件搞混，舉例來說 `boolean vs new Boolean()`，或 `number vs new Number()`。
 
 ### boolean, number, string
-布林值可以指定類型為`boolean`，另一種寫法為`Boolean`代表的是 JS 原生的建構式勿搞混。
+布林值可以指定類型為 `boolean`，另一種寫法為 `Boolean` 代表的是 JS 原生的建構式勿搞混。
 
 ```ts
 const bl: boolean = false;
@@ -280,8 +283,8 @@ console.log(blbak); //false
 const
   decLiteral: number = 6,
   hexLiteral: number = 0xf00d, // 61453
-  binaryLiteral: number = 0b1010, // 10 (ES6 二進位）
-  octalLiteral: number = 0o744, //484 (ES6 八進位）
+  binaryLiteral: number = 0b1010, // 10（ES6 二進位）
+  octalLiteral: number = 0o744, //484（ES6 八進位）
   notANumber: number = NaN, //非數字
   infinityNumber: number = Infinity; //無限大
 
@@ -299,7 +302,7 @@ const echo: string = `My name is ${name}. I'll be ${age + 1} years tomorrow.`;
 ```
 
 ### void, null, undefined
-void 為空值之意，如果是宣告在變數身上代表沒有內容，宣告在函式身上是代表此函式沒有回傳內容。可以指定 undefind 或 null 作為值。
+void 為空值之意，如果是宣告在變數身上代表沒有內容，宣告在函式身上是代表此函式沒有回傳內容。可以指定 undefined 或 null 作為值。
 
 ```ts
 const void1: void = undefined;
@@ -315,12 +318,12 @@ const fn2: () => void = function (): void {
 
 /*
   fn2 的類型寫法為 ()=>void 
-  是指 fn2 這個變數的為一個函式，沒有傳遞變數而回傳為 void
+  是指 fn2 這個變數是一個函式，沒有傳遞變數而回傳為 void
   這裡的=>是函式的描述用途
 */
 ```
 
-或者直接指定該類型為 undefind 或 null。此外任何類型都可以存在 undefined 或 null，void 則不可以（就真的空值沒有存在意義）。
+或者直接指定該類型為 undefined 或 null。此外任何類型都可以存在 undefined 或 null，void 則不可以（就真的空值沒有存在意義）。
 
 ```ts
 const
@@ -333,7 +336,7 @@ console.log(udf, nl, num, str); //undefined null undefined null
 ```
 
 ### any 通用類型
-由於 TypeScript 非常要求靜態類型的宣告，因此有必要時可使用 any 通用類型，可以像 Javascript 那樣保留動態不受限定類型。然而如果宣告變數時沒指定 type 也會被 TypeScript 當作 any。
+由於 TypeScript 非常要求靜態類型的宣告，因此有必要時可使用 any 通用類型，可以像 JavaScript 那樣保留動態不受限定類型。然而如果宣告變數時沒指定 type 也會被 TypeScript 當作 any。
 
 ```ts
 let anyVal: any = 123;  //原為 number
@@ -348,7 +351,7 @@ anyOne = "word";
 ```
 
 ### 複合類型
-選擇宣告類型時，可以透過符號`|`來告知此宣告允許多種 type 格式。
+選擇宣告類型時，可以透過符號 `|` 來告知此宣告允許多種 type 格式。
 
 ```ts
 let val: string | number = 123;
@@ -362,10 +365,10 @@ console.log(both(123), both("word")); //You push is 123!! You push is word!!
 ```
 
 ## 物件類型 Object types
-又稱呼用戶自訂類型 User Defined Types。在 TypeScript 中所有不是原始類型的都是物件類型的子類。例如有 class、介面、函式、內建物件、陣列、元組等，我們將在後續章節中詳細介紹：
+又稱作用戶自訂類型 User Defined Types。在 TypeScript 中所有不是原始類型的都是物件類型的子類。例如有 class、介面、函式、內建物件、陣列、元組等，我們將在後續章節中詳細介紹：
 
 ### JavaScript 內建物件
-JavaScript 的內建物件總類眾多
+JavaScript 的內建物件種類眾多
 
 #### 標準物件
 標準的內建物件類型寫法如下，這裡不全列出，只需注意與原始類型差異為大寫命名方式。
@@ -399,7 +402,7 @@ interface Objtype {
 } /*透過介面先整理好，注意命名與數量需匹配一致*/
 ```
 
-> 通常開發者命名習慣上會用字首大寫或 I 開頭，這樣能醒目知道而是一個介面類型的名稱。
+> 通常開發者命名習慣上會用字首大寫或 I 開頭，這樣能醒目知道那是一個介面類型的名稱。
 
 #### 繼承 extends
 介面也可以透過繼承觀念來得到父介面與子介面的關係。繼承觀念在 class 會再討論一次。
@@ -470,9 +473,9 @@ const obj: Objtype = {
 ```
 
 #### 可選、任意、唯讀屬性
-- 透過屬性名稱後綴`?`可指定某屬性為非約束之可選屬性，可存在也可不存在
-- `[propName: string]: any` 代表任何名稱與任何的值類型，如果把 any 改成 string，會影響 id 報錯（因為這句會套用其他的屬性上）
-- 透過屬性名稱前綴`readonly`，一旦被 obj 套入類型後，obj 這個屬性會獲得不可修改之狀況。
+- 透過屬性名稱後綴 `?` 可指定某屬性為非約束之可選屬性，可存在也可不存在
+- `[propName: string]: any` 代表任何名稱與任何的值類型，如果把 any 改成 string，會影響 id 報錯（因為這句會套用到其他屬性上）
+- 透過屬性名稱前綴 `readonly`，一旦被 obj 套入類型後，obj 這個屬性會獲得不可修改之狀況。
 
 ```ts
 interface user {
@@ -509,7 +512,7 @@ interface user {
 ```
 
 ### 陣列 array
-陣列的指定類型方式需要多一個`[]`宣告在後餟，這樣的操作下會是陣列內所有值的類型都是同樣的，雖然不像 Javascript 自由彈性，但也是保護你的資料都是同樣 type 類型。
+陣列的指定類型方式需要多一個 `[]` 宣告在後綴，這樣陣列內所有值的類型都會相同；雖然不像 JavaScript 那麼自由彈性，但能保護資料都是同樣的 type。
 
 ```ts
 let ary:number[]=[123,456];
@@ -567,7 +570,7 @@ ary.push({  //直接 obj 塞入 ary，當下檢查此 obj 需約束於介面 Sta
   age: 9
 });
 
-const user: Staff = {　　//先宣告一個 obj 已需約束於介面 Staff
+const user: Staff = {　　//先宣告一個 obj 亦需約束於介面 Staff
   name: 'Roxie',
   age: 6
 }
@@ -589,7 +592,7 @@ console.log(ary);
 ```
 
 ### 列舉 enum
-enum 是一種特別的資料類型稱呼為列舉類型。能預先將一些固定的資料存入並自動提供索引 key，結果會是以物件方式保存且不可再事後添加。使用列舉類型可以獲得 key 與 value 相反對應的物件，透過以下代碼做檢視就能明白：
+enum 是一種特別的資料類型稱呼為列舉類型。能預先將一些固定的資料存入並自動提供索引 key，結果會是以物件方式保存且不可再事後添加。使用列舉類型可以獲得 key 與 value 相反對應的物件，透過以下程式碼做檢視就能明白：
 
 ```ts
 enum lokiStatus { scuess, warn, error }
@@ -644,7 +647,7 @@ switch (getcode) {
     break;
 }
 ```
-> 避免同時存在手動索引值與自動索引值共存，TypeScript 會笨笨從 0 列項開始自動賦予索引值，可能會自動地給覆蓋掉。例如`[a=2,b,c,d]`的 c 會自動拿到 2，導致 a 手動的 2 被覆蓋。
+> 避免同時存在手動索引值與自動索引值共存，TypeScript 會笨笨從 0 起開始自動賦予索引值，可能會自動地給覆蓋掉。例如 `[a=2,b,c,d]` 的 c 會自動拿到 2，導致 a 手動的 2 被覆蓋。
 
 也能指定字串作為索引 key，只是不會額外產生反向關聯 key 與 value。
 ```ts
@@ -660,7 +663,7 @@ console.log(msgStatus);
 const { scuess, error } = msgStatus; //可透過這方法再把 enum 轉回幾個變數，但名稱要存在
 const msg = "ok";
 
-switch (msg as string) { //如果不指定 type 會出現 type 無法比較。因為前一行沒有宣告類型，這裡事後指定這裡的資料為字串
+switch (msg as string) { //如果不指定 type 會出現 type 無法比較。因為前一行沒有宣告類型，這裡事後指定這筆資料為字串
   case scuess:
     console.log("is scuess");
     break;
@@ -671,7 +674,7 @@ switch (msg as string) { //如果不指定 type 會出現 type 無法比較。�
 ```
 
 #### 常數列舉 const enum
-enum 可以使用 const 來宣告，差別在於編譯完成後會刪除 object 但仍可正常於 TypeScript 上去列舉資料（實際因需求而存在）。可以觀察 TypeScript 產生的 JavaScript 精省到什麼程度減少內存效能。然而因為物件不存在，所以無法反向取值透過 index 數字去找到 value。
+enum 可以使用 const 來宣告，差別在於編譯完成後會刪除 object 但仍可正常於 TypeScript 上去列舉資料（實際因需求而存在）。可以觀察 TypeScript 產生的 JavaScript 精簡到什麼程度、減少多少記憶體用量。然而因為物件不存在，所以無法反向取值透過 index 數字去找到 value。
 
 ```ts
 const enum constStatus {
@@ -700,14 +703,14 @@ declare enum constStatus {
 ```
 
 ### 元組 tuple
-元組是指一種更嚴謹的陣列，相別於前面的寫法，能強迫嚴格指定每個陣列位置的類型為何。
+元組是指一種更嚴謹的陣列，相較於前面的寫法，能強迫嚴格指定每個陣列位置的類型為何。
 
 ```ts
 let ary1: [string, string, number, string];
-ary1 = ['Loki', 'Jaing', 18, 'Taiwan']; //必須對應正確的型態否則會錯誤
+ary1 = ['Loki', 'Jiang', 18, 'Taiwan']; //必須對應正確的型態否則會錯誤
 
 //上面兩行可簡化直接一行寫完
-let ary2: [string, string, number, string] = ['Loki', 'Jaing', 18, 'Taiwan'];
+let ary2: [string, string, number, string] = ['Loki', 'Jiang', 18, 'Taiwan'];
 
 console.log(ary1, ary2);
 ```
@@ -720,7 +723,7 @@ type username = string; //別名
 type mail = string; //別名
 type age = number; //別名
 
-let author: [username, mail, sex, age]; //設定 author 變數為元祖類型
+let author: [username, mail, sex, age]; //設定 author 變數為元組類型
 author = ['Loki', 'summer@gmail.com', sex.man, 18]; //sex.man 會塞入 index 值
 
 console.log(author);
@@ -734,7 +737,7 @@ enum sex { man, woman };  //列舉類型物件
 type username = string; //別名
 type mail = string; //別名
 type age = number; //別名
-type author = [username, mail, sex, age]; //別名為元祖類型
+type author = [username, mail, sex, age]; //別名為元組類型
 
 ////////////////////////////////////////////////////
 
@@ -777,7 +780,7 @@ function calc(price: number, tax?: number): void {  //回傳類型寫在函式�
 calc(100); //105
 calc(100,7); //107
 ```
-> 注意選擇性引數的順序需要於必要引數之後，不可以持有`?`的引數比沒有持有的引數還早出現。
+> 注意選擇性引數的順序需排在必要引數之後，不可以讓持有 `?` 的引數比沒有 `?` 的引數還早出現。
 
 而預設引數與 JavaScript ES6 相同觀念使用。
 
@@ -803,7 +806,7 @@ sumArg(1,2,3,4,5);
 ```
 
 ##### 回傳：void、never
-如果沒有要回傳變數時，需函式類型為`void`來告知這個函式沒有回傳資料。
+如果沒有要回傳變數時，需將函式類型設為 `void` 來告知這個函式沒有回傳資料。
 
 ```ts
 function calc(price: number, tax: number): void {  //回傳類型寫在函式本身後綴
@@ -823,7 +826,7 @@ function errorMsg(message:string): never{
 ```
 
 ##### 超載 overload
-Overload 機制用於考量同一個函式下，多種方案用途其有不同類型的引數與回傳。透過宣告定義函式持有多種載入輸出的不同類型使用。
+Overload 機制用於同一個函式下、多種方案用途且有不同類型的引數與回傳。透過宣告定義函式持有多種載入、輸出的不同類型。
 
 ```ts
 function setConvert(arg: [string, number]): number; //函式定義：傳入 tuple 傳出 number
@@ -967,7 +970,7 @@ class info {　　//建立類別 class
   sex: string = 'boy';
 
   constructor(na: string, ag: number) { //規劃建構子
-    //透過建立物件當下的傳遞變數來進行處理回存到屬興趣
+    //透過建立物件當下的傳遞變數來進行處理回存到屬性裡
     this.name = na;
     this.age = ag;
   }
@@ -1026,7 +1029,7 @@ error TS2445: Property 'z' is protected and only accessible within class 'tryit'
 
 > 在 JavaScript ES6 版本還沒有存取修飾子這個觀念，因此 TypeScript 報錯後的編譯下都仍視同 public 存取，因此還需要搭配 Accessor 設計才完善。
 
-修飾子也能用在建構子內的傳遞引數使用，等同於 class 的屬性之取代。直接接給屬性了
+修飾子也能用在建構子內的傳遞引數使用，等同於 class 的屬性之取代，直接賦值給屬性了。
 
 ```ts
 class tryit {
@@ -1064,7 +1067,7 @@ error TS2445: Property 'z' is protected and only accessible within class 'tryit'
 console.log(obj.x, obj.y, obj.z); //4 5 6
 ```
 
-另外一種是 readonly 的讀寫限制，可以跟訪問修飾子共存（注意寫位的順序）
+另外一種是 readonly 的讀寫限制，可以跟訪問修飾子共存（注意書寫順序）
 
 ```ts
 class tryit {
@@ -1150,7 +1153,7 @@ console.log(obj.x, obj.y); ////get no access
 ```
 
 #### 繼承 extends
-繼承如名詞解釋，可以新建立一個的子類別 class 來繼承父類別 class 的所有項目（屬性與方法）。在建立子類別當下描述寫入繼承自何處`class newClass extends SourceClass {}`。
+繼承如名詞解釋，可以新建立一個子類別 class 來繼承父類別 class 的所有項目（屬性與方法）。在建立子類別當下描述寫入繼承自何處 `class newClass extends SourceClass {}`。
 
 子類別除了來自父類別的繼承，也能添加自己特有的項目（但此觀念不可反向適用於父類別身上）。而子類別不能直接使用父類別的建構子，必須透過 super 關鍵字來呼叫父類別的建構子與方法。以下範例觀察父子類別之特性：
 
@@ -1184,20 +1187,20 @@ class son extends father {　//son 會繼承 father 內的屬性與方法
 }
 
 const objf = new father(5, 'gold5'); //實例化物件只是從寫死的 class 建構物件出來，因此 class 的初始引數永遠是乾淨的
-const objs = new son(10, 'sliver5', 157); // 因此不可誤會 money 跟 face 可省略不寫，還是得跑一次初始建構作業，只是 son 已經從 father 繼承了不用宣告屬性
+const objs = new son(10, 'silver5', 157); // 因此不可誤會 money 跟 face 可省略不寫，還是得跑一次初始建構作業，只是 son 已經從 father 繼承了不用宣告屬性
 
 console.log(objf, objs);
 /*
 father {lastName: 'jiang', money: 5, face: 'gold5'}
-son {lastName: 'jiang', money: 10, face: 'sliver5', iq: 157}
+son {lastName: 'jiang', money: 10, face: 'silver5', iq: 157}
 */
 
 console.log(objf.print()); //俺姓 jiang，顏值如 gold5 且身價有 5 個億。
 
 console.log(objs.print());  //father 方法也會繼承給 son
-//俺姓 jiang，顏值如 sliver5 且身價有 10 個億。
+//俺姓 jiang，顏值如 silver5 且身價有 10 個億。
 
-console.log(objs.print2()); //我姓 jiang，拜老爸所賜顏值如 sliver5 且身價有 10 個億。我的 IQ 有 157 高
+console.log(objs.print2()); //我姓 jiang，拜老爸所賜顏值如 silver5 且身價有 10 個億。我的 IQ 有 157 高
 ```
 
 ##### 抽象類別 abstract 
@@ -1224,13 +1227,13 @@ class son extends father {　//son 會繼承 father
 }
 
 const objf = new father(5, 'gold5'); //error：無法建立抽象類別的執行個體。
-const objs = new son(10, 'sliver5', 157); //OK
+const objs = new son(10, 'silver5', 157); //OK
 
 console.log(objf, objs);
 
 /*
 father {money: 5, face: 'gold5'}
-son {money: 10, face: 'sliver5', iq: 157}
+son {money: 10, face: 'silver5', iq: 157}
 */
 ```
 
@@ -1269,10 +1272,10 @@ class son extends father {
 }
 
 const objf = new father(5, 'gold5');
-const objs = new son(10, 'sliver5', 157);
+const objs = new son(10, 'silver5', 157);
 
 console.log(objf.print()); //俺姓 jiang，顏值如 gold5 且身價有 5 個億。
-console.log(objs.print()); //俺姓 jiang，顏值如 sliver5 且身價有 10 個億。
+console.log(objs.print()); //俺姓 jiang，顏值如 silver5 且身價有 10 個億。
 ```
 
 假設需要相同方法名稱下，你該考慮的方向很簡單，就是有兩個 class 可以新建構，你想選哪個做方法 print 使用：
@@ -1314,7 +1317,7 @@ switch (who) {
     obj = new father(5, 'gold5');
     break;
   case 2:
-    obj = new son(10, 'sliver5', 157);
+    obj = new son(10, 'silver5', 157);
     break;
 }
 
@@ -1343,8 +1346,8 @@ let obj = new father(5, 'gold5');
 obj.lastName="chen";
 console.log(obj.print()); //俺姓 chen，顏值如 gold5 且身價有 5 個億。
 
-let obj2= new father(10, 'sliver5');
-console.log(obj2.print()); //俺姓 jiang，顏值如 sliver5 且身價有 10 個億。
+let obj2= new father(10, 'silver5');
+console.log(obj2.print()); //俺姓 jiang，顏值如 silver5 且身價有 10 個億。
 ```
 
 然而如果一開始類別內的屬性或方法有設定 static 狀態時，這個對象就只限定給 class 使用，無法透過在外部從 this 導向呼喚出來。
@@ -1371,11 +1374,11 @@ class father {
 let obj1 = new father(5, 'gold5'); //ok
 console.log(obj1); //father {money: 5, face: 'gold5'}
 
-obj.lastName="chen"; //報錯不存在，這裡只是後製強塞一個 key:value
-console.log(obj.print1()); //俺姓 chen，顏值如 gold5 且身價有 5 個億。
+obj1.lastName="chen"; //報錯不存在，這裡只是後製強塞一個 key:value
+console.log(obj1.print1()); //俺姓 chen，顏值如 gold5 且身價有 5 個億。
 
-let obj2= new father(10, 'sliver5'); //ok
-console.log(obj2.print2()); //俺姓 jiang，顏值如 sliver5 且身價有 10 個億。
+let obj2= new father(10, 'silver5'); //ok
+console.log(obj2.print2()); //俺姓 jiang，顏值如 silver5 且身價有 10 個億。
 ```
 
 #### 搭配介面
@@ -1390,7 +1393,7 @@ interface User {  //介面，約定持有 2+1 個屬性與方法
   print(): string;
 }
 
-class lokiwithface implements User { //根據 implements 來實踐介面 user，因故不可缺少此 name,id,print()
+class lokiwithface implements User { //根據 implements 來實現介面 User，因故不可缺少此 name,id,print()
   public name: string; //必存
   public id: number; //必存
   public sex: string = 'man'; //可以多增加介面沒有的
@@ -1403,7 +1406,7 @@ class lokiwithface implements User { //根據 implements 來實踐介面 user，
     return `#${this.id} ${this.name}`;
   }
 }
-class lokionly { //對造組，跟介面無關的 class
+class lokionly { //對照組，跟介面無關的 class
   public name: string;
   public id: number;
   public sex: string = 'man';
@@ -1416,12 +1419,12 @@ class lokionly { //對造組，跟介面無關的 class
   }
 }
 
-const a1: user = new lokiwithface('loki', 1);   //"介面約束的 class" 來實例化物件
+const a1: User = new lokiwithface('loki', 1);   //"介面約束的 class" 來實例化物件
 const a2: lokionly = new lokionly('loki', 1);   //"普通的 class" 來實例化物件
-const a3: user = {                              //"介面約束的 object" 來設計 object
+const a3: User = {                              //"介面約束的 object" 來設計 object
   name: 'loki',
   id: 1,
-  sex: 'man', //報錯，不可以規劃 user 介面所沒有的東西
+  sex: 'man', //報錯，不可以規劃 User 介面所沒有的東西
   print(): string {
     return `#${this.id} ${this.name}`;
   }
@@ -1452,14 +1455,14 @@ interface Member extends User {
 let obj: Member = { name: 'Loki', age: 18, id: 3 };
 ```
 
-介面能約束 class 的屬性與方法，也能約束
+介面能約束 class 的屬性與方法，也能約束多個 class 共用同一份契約。
 
 ##### 舉例 多個 class 有相同特性
-能會發現一個介面對應一個 class 的使用意義不大，有點事是多此一舉的動作。介面真正的用途在於一個介面去約定多個 class 才是他真正價值。舉例且說明如下：
+可能會發現一個介面對應一個 class 的使用意義不大，有點像是多此一舉的動作。介面真正的用途在於一個介面去約定多個 class 才是它真正價值。舉例且說明如下：
 
 1. 3 個 class 代表法術說明應用，1 個 class 代表使用法術之遊戲按鈕。
 2. clsBoth 這個 class 有前 2 個 class 相同用途。
-3. joycon 這個 class 會透過傳遞的實例化物件來執行法術的應用。
+3. joyCon 這個 class 會透過傳遞的實例化物件來執行法術的應用。
 
 ```ts
 class clsAdd { //補血效果
@@ -1495,7 +1498,7 @@ class clsBoth { //補扣血效果
   }
 }
 
-class joycon {
+class joyCon {
   static btnA(e: clsAdd) { //按鈕 A 將執行傳入引數 class 的 add 詠唱
     e.addHP();
   }
@@ -1518,7 +1521,7 @@ joyCon.btnB(spell_3); //按下按鈕 D 觸發 spell_3
 在沒有介面的約束情況下，這些 class 等於是各自提供自己 type 來告知傳遞內容物為何。一旦加上介面整個物件導向的流程會明確清晰：
 
 - 3 個法術 class 都是根據介面約束的定義 method 之應用。
-- joycon 拿到傳遞引數之 type 不再是 `cls*` 之 class，而是這些共同約束 `itf*` 之介面當作 type。
+- joyCon 拿到傳遞引數之 type 不再是 `cls*` 之 class，而是這些共同約束 `itf*` 之介面當作 type。
 
 ```ts
 interface itfAdd {
@@ -1581,7 +1584,7 @@ joyCon.btnA(Spell_3); //按下按鈕 A 觸發 Spell_3
 joyCon.btnB(Spell_3); //按下按鈕 B 觸發 Spell_3
 ```
 
-> 如果問這兩段代碼的差異在哪，最大差別在於 type 是否是指向同一個宣告領域。
+> 如果問這兩段程式碼的差異在哪，最大差別在於 type 是否是指向同一個宣告領域。
 
 # 進階技巧
 避免後續介紹太複雜，這裡先偷跑一些需要的 type 觀念做初步介紹，詳細用法會在各單元再出現時依據必要性提供說明。
@@ -1596,7 +1599,7 @@ type userAge = number;
 
 let a: userName = "Loki";
 let b: userAge = 18;
-//透過別名獨立額外寫成類類型名，能讓變數使用上更直覺清楚
+//透過別名獨立額外寫成類型別名，能讓變數使用上更直覺清楚
 
 console.log(a, b);
 
@@ -1617,19 +1620,14 @@ function handleEvent(el: Element, event: EventNames) {
 }
 
 handleEvent(document.getElementById('hello'), 'scroll');  // ok
-handleEvent(document.getElementById('world'), 'dbclick'); // error: 類型 '"dbclick"' 的引數不可指派給類型 'EventNames' 的參數。
-}
-
-handleEvent(document.getElementById('hello'), 'scroll');  // ok
 handleEvent(document.getElementById('world'), 'dbclick'); // 報錯，event 不能為 'dbclick'
-
 ```
 
 ## 泛型 Generics
-泛型的應用就是將規劃類型當下不先做宣告，在變數名稱後綴先使用`<關鍵字>`作替寫，等到執行函式時當下傳入的值再做類型說明。可適用於函式、介面、類別等各種場合出現。
+泛型的應用就是將規劃類型當下不先做宣告，在變數名稱後綴先使用 `<關鍵字>` 作替換，等到執行函式時當下傳入的值再做類型說明。可適用於函式、介面、類別等各種場合出現。
 
 ### 用於函式
-舉例以下設計 any 的傳遞引數與回傳如下。雖然整個函式都看似正常。如果 any 的思考則僅要求傳遞與回傳的類型是相同的，也就傳遞與回傳為 `string and string[]`就跟目前的`any and any[]`設計不適當。
+舉例以下設計 any 的傳遞引數與回傳如下。雖然整個函式都看似正常；若只要求傳遞與回傳的類型相同（例如 `string` 與 `string[]`），目前的 `any` 與 `any[]` 設計就顯得不夠嚴謹。
 
 ```ts
 function ary(value: any): any[] { //回傳 any 陣列
@@ -1662,10 +1660,10 @@ console.log(ary(true)); // (2) [true, true]
 
 #### 多個泛型
 
-泛型能允許多個存在，使用符號`,`來分開。
+泛型能允許多個存在，使用符號 `,` 來分開。
 
 ```ts
-function swap<T, U>(val: [T, U]): [T, U] { //回傳元祖
+function swap<T, U>(val: [T, U]): [T, U] { //回傳元組
   return [val[1], val[0]];
 }
 
@@ -1676,7 +1674,7 @@ console.log(swap(tpl)); // (2)  [1, 'A']
 ```
 
 #### 泛型條件約束
-另外有 2 個在函式上使用泛型的報錯現象值得討論，在使用泛型時在不清楚真實 type 之前，任何操作都可能因 type 不對盤而報錯。
+另外有 2 個在函式上使用泛型的報錯現象值得討論，在使用泛型時在不清楚真實 type 之前，任何操作都可能因 type 對不上而報錯。
 
 ```ts
 function calc1<myType>(price: myType): myType {  //myType 是泛用類型，作為暫定類型使用
@@ -1690,7 +1688,7 @@ console.log(calc1<number>(100)); //將 number 提供給泛型做替換
 */
 ```
 
-原因為 myType 無法進行算術符號，因此透過繼承來獲得 number type 的形狀，使得該泛型能進行對盤的操作。
+原因為 myType 無法進行算術運算，因此透過繼承來獲得 number type 的形狀，使得該泛型能進行對得上的操作。
 
 ```ts
 function calc2<myType extends number>(price: myType): myType {  //可透過 extends 繼承 number，那麼這個 myType 初始情況下有 number 的定義可允許先接受數字計算
@@ -1719,7 +1717,7 @@ console.log(long<string>('HELLO'));  //5
 interface Plus{
   length: number;
 }
-function long<myType extends Plus>(str: myType): number {  // 未知 string 情況下，沒有 length 的猿聲屬性
+function long<myType extends Plus>(str: myType): number {  // 未知 string 情況下，沒有 length 的原生屬性
   return str.length;  //ok
 }
 console.log(long<string>('HELLO'));  //5
@@ -1743,7 +1741,7 @@ function overWrite<T extends U, U>(target: T, source: U): T {
 
 let data = { a: 1, b: 2, c: 3 };
 
-console.log(overWrite(data, { b: 10, c: 20 }));  //{a: 1, b: 10, c: 3, d: 20}
+console.log(overWrite(data, { b: 10, c: 20 }));  //{a: 1, b: 10, c: 20}
 
 console.log(overWrite(data, { d: 10, c: 20 }));  //error:
 /*
@@ -1888,10 +1886,10 @@ function ary<T = string>(value: T): T[] {
 $("#title").html('hello world');  //找不到名稱 '$'。需要安裝 jQuery 的型別定義嗎？請嘗試 `npm i --save-dev @types/jquery`。
 ```
 
-這裡不認識`$`符號，但 TypeScript 回報懷疑是 jQuery 並建議你從第三方函式庫 npm 來安裝@type 擴充包來補充 jQuery 類型定義。跟著往下看：
+這裡不認識 `$` 符號，但 TypeScript 回報懷疑是 jQuery 並建議你從第三方函式庫 npm 來安裝 `@types` 擴充包來補充 jQuery 類型定義。跟著往下看：
 
-### 獲取 npm 上的 @type
-現在你可以嘗試使用 TypeScript 所提示的 npm 安裝 jQuery 類型定義擴展，透過 npm 來獲得指示上的指令，其中中的`i` 等價 `install`。
+### 獲取 npm 上的 @types
+現在你可以嘗試使用 TypeScript 所提示的 npm 安裝 jQuery 類型定義擴展，透過 npm 來獲得指示上的指令，其中的 `i` 等價於 `install`。
 
 ```npm npm
 npm i --save-dev @types/jquery
@@ -1904,14 +1902,14 @@ npm i --save-dev @types/jquery
 ![範例：搜尋 Bootstrap](https://i.imgur.com/Cd776ku.png)
 
 ### 宣告行為 declare
-假設不透過 npm 獲取 npm 上的 @type，或在上面找不到第三方套件之類型定義包，只能手動來宣告檔案之類型定義。原理為在編譯檔案`*.ts`之前會從檔案`*.d.ts`讀取內容作為宣告的前置作業。因此你可以在這個環節設計一些做為全域類型作用的變數、函式、類別等物件。使得之後的 TypeScript 編譯當下能獲得認知。
+假設不透過 npm 獲取 npm 上的 `@types`，或在上面找不到第三方套件之類型定義包，只能手動來宣告檔案之類型定義。原理為在編譯檔案 `*.ts` 之前會從檔案 `*.d.ts` 讀取內容作為宣告的前置作業。因此你可以在這個環節設計一些做為全域類型作用的變數、函式、類別等物件，使得之後的 TypeScript 編譯當下能獲得認知。
 
 #### 宣告變數 declare var
 最簡單的作法並同樣採用 jQuery 來示範。請移除從 npm 獲得的任何檔案目錄做練習。
 
-1. 我們需要將`$()`這個函式補充類型之形狀，就能正常解析並將`$`當作一個（函式型）變數來處理
-2. 宣告的描述習慣上不會跟 TypeScript 之內容放在一起（當然堅持也可以）。另創立`*.d.ts`檔案可放置在任何位置。
-3. 每次編譯 TypeScript 會試著優先從專案內這些`*.d.ts`先理解宣告內容才會開始解析內容。
+1. 我們需要將 `$()` 這個函式補充類型之形狀，就能正常解析並將 `$` 當作一個（函式型）變數來處理
+2. 宣告的描述習慣上不會跟 TypeScript 之內容放在一起（當然堅持也可以）。另創立 `*.d.ts` 檔案可放置在任何位置。
+3. 每次編譯 TypeScript 會試著優先從專案內這些 `*.d.ts` 先理解宣告內容才會開始解析內容。
 
 ```ts jQuery.d.ts
 declare var $: (selector: string) => any;
@@ -1919,7 +1917,7 @@ declare var $: (selector: string) => any;
 ```
 > 假如仍然無法解析，那麼可以檢查下 `tsconfig.json` 中的 `files`、`include` 和 `exclude` 配置，確保其包含了 `jQuery.d.ts` 檔案。
 
-`declare`作為宣告，接著變數 var,let,const 都可以給予`$`這個變數，但注意使用 const 就無法再修改。建議用 const 避免宣告定義被改寫。
+`declare` 作為宣告，接著變數 var、let、const 都可以給予 `$` 這個變數，但注意使用 const 就無法再修改。建議用 const 避免宣告定義被改寫。
 
 > 這裡為了練習方便都合併在 test.ts 上一起寫並注意順序，不再宣告寫至 `*.d.ts`。
 
@@ -1962,7 +1960,7 @@ $(function() {
 ```
 
 #### 宣告類別 declare class
-這裡沒辦法用 jQuery 來說明，假設你已經持有一個來自第三方的 class 為`plugin.js`且已透過`<script src=>`加入專案，現在就是欠缺這個 class 的類型描述。
+這裡沒辦法用 jQuery 來說明，假設你已經持有一個來自第三方的 class 為 `plugin.js` 且已透過 `<script src=>` 加入專案，現在就是欠缺這個 class 的類型描述。
 
 ```js plugin.js
 //這是現成的 js 且沒有 TypeScript 所需要的 Type
@@ -2010,7 +2008,7 @@ const obj: user = new user('Loki', 18); // error: 找不到名稱 'user'。
 // in jQuery.d.ts
 declare enum lokiStatus { scuess, warn, error }
 
-//int test.ts
+// in test.ts
 let st = [lokiStatus.scuess, lokiStatus.warn, lokiStatus.error];
 ```
 
@@ -2112,7 +2110,7 @@ declare namespace $ {
 }
 
 // in test.ts
-let settings: &.AjaxSettings = {  //使用介面時，透過$.AjaxSettings 來找到
+let settings: $.AjaxSettings = {  //使用介面時，透過 $.AjaxSettings 來找到
   method: 'POST',
   data: {
     name: 'foo'

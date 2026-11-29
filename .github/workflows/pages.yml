@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - master # default branch
+  # 每日 23:00 Asia/Taipei（UTC 15:00）重建一次：
+  # future: false 下，date 已到的文章會自動進站，不必手動 generate／deploy
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_dispatch: # Actions 頁可手動重跑
 
 jobs:
   build:

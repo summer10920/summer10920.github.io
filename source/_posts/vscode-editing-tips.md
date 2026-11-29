@@ -8,7 +8,7 @@ tag:
   - Cursor
   - HTML
   - CSS
-date: 2026-11-28 14:00:00
+date: 2026-12-15 12:00:00
 updated: 2026-11-29 10:15:00
 hidden: false
 ---

@@ -6,7 +6,7 @@ categories:
 tag:
   - VSCode
   - Cursor
-date: 2026-11-28 13:00:00
+date: 2026-12-11 12:00:00
 updated: 2026-11-29 10:15:00
 hidden: false
 ---
