@@ -9,13 +9,13 @@ tag:
   - HTML
   - CSS
 date: 2026-11-28 14:00:00
-updated: 2026-11-28 14:00:00
+updated: 2026-11-29 10:15:00
 hidden: false
 ---
 
-![](/assets/images/banner/vscode-cursor.png)
+![](assets/images/banner/vscode-cursor.png)
 
-編輯器用得順不順，差在手有沒有離開鍵盤。這篇整理 VSCode 與 Cursor 共通的快捷鍵、Emmet 縮寫語法，以及編輯器內的 Git 圖形操作，只留現在每天會用到的部分。閱讀順序是快捷鍵、Emmet、Git，最後附專有名詞。
+查 VSCode／Cursor 共用快捷鍵、Emmet 縮寫（含展開結果）與編輯器 Git 面板。設定見 {% post_link vscode-cursor-settings %}，套件見 {% post_link vscode-extension %}。
 
 <!-- more -->
 
@@ -41,11 +41,11 @@ VSCode 與 Cursor 的快捷鍵完全相同。下面寫的是 Windows／Linux 的
 
 - <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd>：整行上下移動（Mac：<kbd>Option</kbd>）
 
-![整行上下移動](/assets/images/WDY6I7B.gif)
+![整行上下移動](assets/images/WDY6I7B.gif)
 
 - <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd>：整行複製到上方或下方
 
-![整行複製](/assets/images/XrEIzNy.gif)
+![整行複製](assets/images/XrEIzNy.gif)
 
 - <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>：刪除整行
 - <kbd>Ctrl/Cmd</kbd>+<kbd>Enter</kbd> / <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>：在下方、上方插入空行，游標不必在行尾
@@ -68,24 +68,24 @@ VSCode 與 Cursor 的快捷鍵完全相同。下面寫的是 Windows／Linux 的
 
 - <kbd>Ctrl/Cmd</kbd>+<kbd>D</kbd>：選取游標所在的字，再按一次就加選下一個相同的字。選過頭了，用 <kbd>Ctrl/Cmd</kbd>+<kbd>U</kbd> 退回上一步
 
-![逐一加選相同的字](/assets/images/siAPKSl.gif)
+![逐一加選相同的字](assets/images/siAPKSl.gif)
 
 - <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>：一次選取檔案內所有相同的字
 
-![一次選取所有相同的字](/assets/images/anKpJcC.gif)
+![一次選取所有相同的字](assets/images/anKpJcC.gif)
 
 - <kbd>Alt</kbd>+<kbd>Click</kbd>：在點擊的位置多加一個游標（Mac：<kbd>Option</kbd>+<kbd>Click</kbd>）
 - <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd>：在上一行、下一行的相同位置加游標（Mac：<kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd>）
 
-![上下加游標](/assets/images/zKibzO9.gif)
+![上下加游標](assets/images/zKibzO9.gif)
 
 - <kbd>Shift</kbd>+<kbd>Alt</kbd>+拖曳滑鼠：用方框選取一整欄（Mac：<kbd>Shift</kbd>+<kbd>Option</kbd>）
 
-![方框選取](/assets/images/hEwYPjF.gif)
+![方框選取](assets/images/hEwYPjF.gif)
 
 - <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>←</kbd>：依語法層級逐步擴大、縮小選取範圍（Mac：<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Cmd</kbd>+<kbd>→</kbd> / <kbd>←</kbd>）
 
-![智慧擴大選取](/assets/images/odAtul6.gif)
+![智慧擴大選取](assets/images/odAtul6.gif)
 
 - <kbd>Ctrl/Cmd</kbd>+<kbd>L</kbd>：選取整行；<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd>（Mac：<kbd>Shift</kbd>+<kbd>Option</kbd>+<kbd>I</kbd>）在選取範圍的每一行行尾加游標
 
@@ -94,23 +94,23 @@ VSCode 與 Cursor 的快捷鍵完全相同。下面寫的是 Windows／Linux 的
 - <kbd>Ctrl</kbd>+<kbd>G</kbd>：跳到指定行號（Mac 也是 <kbd>Ctrl</kbd>）
 - <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>：跳到目前檔案內的函式或變數；搜尋框輸入 <kbd>:</kbd> 可依類型分組。檔案總管的「大綱」也有同樣功能
 
-![跳到檔案內的符號](/assets/images/QvJ9vk2.gif)
+![跳到檔案內的符號](assets/images/QvJ9vk2.gif)
 
 - <kbd>Ctrl/Cmd</kbd>+<kbd>T</kbd>：跳到整個專案內的符號
 
-![跳到專案內的符號](/assets/images/vgzZkBd.png)
+![跳到專案內的符號](assets/images/vgzZkBd.png)
 
 - <kbd>F12</kbd>：移至定義；游標放在已使用的函式或變數上按，就會跳到它宣告的地方
 
-![移至定義](/assets/images/K7pJDZ1.gif)
+![移至定義](assets/images/K7pJDZ1.gif)
 
 - <kbd>Alt</kbd>+<kbd>F12</kbd>：不離開目前位置，用小視窗查看定義（Mac：<kbd>Option</kbd>+<kbd>F12</kbd>）
 
-![查看定義](/assets/images/7Zy45tj.gif)
+![查看定義](assets/images/7Zy45tj.gif)
 
 - <kbd>Shift</kbd>+<kbd>F12</kbd>：列出所有用到它的地方，宣告與使用都在內
 
-![尋找所有參考](/assets/images/Glish29.gif)
+![尋找所有參考](assets/images/Glish29.gif)
 
 - <kbd>F2</kbd>：重新命名符號，同步修改所有引用
 - <kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd>：游標位置的上一步、下一步，跳轉之後用來回到原處（Mac：<kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>-</kbd>）
@@ -118,18 +118,18 @@ VSCode 與 Cursor 的快捷鍵完全相同。下面寫的是 Windows／Linux 的
 - <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>&#92;</kbd>：跳到對應的括號
 - <kbd>Ctrl</kbd>+<kbd>Space</kbd>：手動叫出智慧輸入建議
 
-![智慧輸入建議](/assets/images/Vc5juNu.gif)
+![智慧輸入建議](assets/images/Vc5juNu.gif)
 
 - 選取範圍後在命令面板輸入 `Transform to`，可以轉換大小寫、駝峰、底線命名等
 
-![轉換大小寫](/assets/images/wHUHLAk.png)
+![轉換大小寫](assets/images/wHUHLAk.png)
 
 ## 格式化
 
 - <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>：格式化整份文件（Mac：<kbd>Shift</kbd>+<kbd>Option</kbd>+<kbd>F</kbd>）
 - <kbd>Ctrl/Cmd</kbd>+<kbd>K</kbd> <kbd>Ctrl/Cmd</kbd>+<kbd>F</kbd>：只格式化選取範圍
 
-![格式化選取範圍](/assets/images/wJXtS3j.gif)
+![格式化選取範圍](assets/images/wJXtS3j.gif)
 
 用哪個格式化器由 `editor.defaultFormatter` 決定，設定方式見 {% post_link vscode-cursor-settings %}。
 

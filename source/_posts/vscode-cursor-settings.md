@@ -7,33 +7,19 @@ tag:
   - VSCode
   - Cursor
 date: 2026-11-28 13:00:00
-updated: 2026-11-28 13:00:00
+updated: 2026-11-29 10:15:00
 hidden: false
 ---
 
-![](/assets/images/banner/vscode-cursor.png)
+![](assets/images/banner/vscode-cursor.png)
 
-VSCode 與 Cursor 的設定檔格式相同，但套件來源、AI 功能與同步能力不一樣。這篇先講兩款編輯器的差異，再整理 `settings.json` 的寫法與已經內建、不需要裝套件的功能，接著說明多台電腦之間怎麼同步，最後是以專案為單位統一環境。套件清單請看 {% post_link vscode-extension %}，快捷鍵與 Emmet 請看 {% post_link vscode-editing-tips %}。
+查 `settings.json` 該開什麼、哪些舊套件已內建、多機怎麼同步、專案 `.vscode` 怎麼寫。套件見 {% post_link vscode-extension %}，快捷鍵與 Emmet 見 {% post_link vscode-editing-tips %}。
 
 <!-- more -->
 
-# VSCode 與 Cursor 的差異
+# 建議設定
 
-Cursor 是以 VSCode 為基礎的分支（Fork），介面、快捷鍵與 `settings.json` 設定幾乎相同，多數擴充套件可直接使用。差異主要在擴充套件的來源與授權：
-
-- 擴充套件市集：VSCode 使用 Visual Studio Marketplace；Cursor 使用以 Open VSX 為基礎的自家市集。
-- 微軟閉源套件：VSCode 可使用（Remote - SSH、Dev Containers 等）；Cursor 因授權限制無法使用，需改用 Cursor 對應版本。
-- AI 功能：VSCode 內建 GitHub Copilot，登入 GitHub 帳號即可使用；Cursor 內建 Tab 補全、Chat、Agent。
-
-使用時請注意：
-
-- Cursor 的市集內容與 Open VSX 不完全相同，部分套件的版本也可能落後於 Visual Studio Marketplace。**請以 Cursor 內的搜尋結果為準**。
-- 搜尋不到的套件，通常是發行者未上架到該市集。不建議手動安裝 `.vsix` 檔案繞過限制，這可能違反授權條款，也無法自動更新。
-
-
-# 內建功能與基本設定
-
-許多舊教學會要求安裝 Auto Close Tag、Auto Rename Tag 等套件，這些功能現在已內建，只要在 `settings.json` 開啟即可。本章先說明設定檔怎麼開啟，再依序是內建功能取代舊套件的設定、不用設定就能直接使用的功能、儲存與縮排習慣，以及需要搭配套件才有作用的設定。
+舊教學常叫你裝 Auto Close Tag、Auto Rename Tag 等，多數已內建，開對設定即可。先講怎麼開設定檔，再是內建取代舊套件、不用裝套件的功能、儲存縮排、以及搭配套件才有效的設定。
 
 ## 開啟 settings.json
 
@@ -45,7 +31,7 @@ Cursor 是以 VSCode 為基礎的分支（Fork），介面、快捷鍵與 `setti
 
 ## 內建功能：取代舊套件
 
-```json
+```json settings.builtin.json
 // 輸入 <div> 時自動補上 </div>，取代 Auto Close Tag（預設已開啟）
 "html.autoClosingTags": true,
 
@@ -71,6 +57,7 @@ Cursor 是以 VSCode 為基礎的分支（Fork），介面、快捷鍵與 `setti
 - 排序選取的行（取代 Sort Lines）：選取多行，命令面板執行 `Sort Lines Ascending`（遞增排序）。沒有選取時會排序整個檔案，排序時大寫字母會排在小寫之前。如果需要不分大小寫、自然排序（`file2` 排在 `file10` 之前）或依長度排序，內建命令做不到，再安裝 Sort Lines 套件
 - 產生英文假文（取代 Lorem Ipsum）：在 HTML 內輸入 `lorem`（或 `lorem20` 產生 20 個字）後按 Tab。內建的 Emmet `lorem` 只會產生英文（拉丁文）假文，需要繁體中文假文時，請安裝 Chinese Lorem（見 {% post_link vscode-extension %}）
 - 臨時啟用成對標籤修改（取代 Auto Rename Tag（不想全域開啟時））：命令面板執行 `Start Linked Editing`，只對目前游標所在的標籤生效
+- JSX／TSX 的連結編輯需 TypeScript 5.1+（VSCode 1.79 起）；若無效，命令面板執行 `TypeScript: Select TypeScript Version` 改用較新版本
 
 ## 不裝套件也能做到的事
 
@@ -89,7 +76,7 @@ Cursor 是以 VSCode 為基礎的分支（Fork），介面、快捷鍵與 `setti
 
 ## 儲存與縮排：建議的編輯習慣
 
-```json
+```json settings.habits.json
 // 切換到其他視窗或分頁時自動儲存，避免忘記存檔就去瀏覽器重新整理
 "files.autoSave": "onFocusChange",
 
@@ -115,7 +102,7 @@ Cursor 是以 VSCode 為基礎的分支（Fork），介面、快捷鍵與 `setti
 
 以下設定需安裝對應的套件才有作用，套件請見 {% post_link vscode-extension %}。
 
-```json
+```json settings.with-extensions.json
 // 儲存時以 Prettier 自動格式化（需安裝 Prettier）
 "editor.formatOnSave": true,
 "editor.defaultFormatter": "esbenp.prettier-vscode",
@@ -151,7 +138,7 @@ Markdown All in One 的格式化只整理表格欄位對齊，不會動清單縮
 
 只對單一電腦有意義的設定不該同步，例如特定路徑或 Windows 專用的終端機環境變數。把這些設定名稱加進 `settings.json` 的 `settingsSync.ignoredSettings` 即可排除：
 
-```json
+```json settings.sync-ignore.json
 // 這些設定只留在本機，不參與同步
 "settingsSync.ignoredSettings": [
   "terminal.integrated.env.windows"
@@ -178,7 +165,7 @@ Cursor 沒有 Settings Sync，換電腦時要自己把設定與套件搬到另�
 
 先在原本的 Cursor 匯出已安裝的套件，再到新電腦依清單安裝。需先在命令面板執行 `Shell Command: Install 'cursor' command in PATH`，終端機才找得到 `cursor` 指令。
 
-```bash
+```bash export-extensions.sh
 # 在原本的電腦：匯出套件清單
 cursor --list-extensions > extensions.txt
 
@@ -186,25 +173,25 @@ cursor --list-extensions > extensions.txt
 xargs -n 1 cursor --install-extension < extensions.txt
 ```
 
-在 Windows PowerShell 的寫法是：
-
-```powershell
+```powershell export-extensions.ps1
 Get-Content extensions.txt | ForEach-Object { cursor --install-extension $_ }
 ```
 
-清單來自同一個市集，所以通常都能裝成功。想連版本也固定，匯出時加上 `--show-versions`，清單會變成 `套件ID@版本` 的格式，安裝時沿用即可。
+想連版本也固定，匯出時加上 `--show-versions`，清單會變成 `套件ID@版本`。
 
-### 讓搬移更省事
+### 用 Git 保存個人設定（dotfiles）
 
-- 把 `extensions.txt` 與設定檔一起放進自己的 Git 儲存庫，換電腦時 clone 下來就能還原。
-- 想接近自動同步：用符號連結（symbolic link）把設定檔連回 Cursor 的設定資料夾，之後只要 `git pull` 就會更新。
+最省事：建一個自己的 Git 儲存庫（常叫 dotfiles），放入 `settings.json`、`keybindings.json`、`snippets/` 與 `extensions.txt`。換電腦時 `git clone`，再依上面指令裝套件，並把檔案複製回 Cursor 的 User 資料夾。
 
-```bash
-# macOS 範例：把 Git 儲存庫裡的 settings.json 連到 Cursor 的設定位置
-ln -sf ~/dotfiles/cursor/settings.json "$HOME/Library/Application Support/Cursor/User/settings.json"
+若不想每次手動複製，可改用符號連結：讓 Cursor 讀的路徑指向 repo 裡的檔。之後只要 `git pull`，編輯器就讀到最新設定（先備份原本的 `settings.json`）。
+
+```bash link-settings.sh
+# macOS 範例
+ln -sf ~/dotfiles/cursor/settings.json \
+  "$HOME/Library/Application Support/Cursor/User/settings.json"
 ```
 
-- 專案層級的設定不需要手動搬：放在專案內的 `.vscode` 會隨 Git 一起走，做法見下一節。
+各個專案自己的 `.vscode`（縮排、推薦套件）本來就在該專案 Git 裡，clone 專案就會跟著來，與這裡的「個人 User 設定」不是同一件事。
 
 
 # 以專案為單位統一套件與設定
@@ -216,7 +203,7 @@ ln -sf ~/dotfiles/cursor/settings.json "$HOME/Library/Application Support/Cursor
 - `.vscode/settings.json`：只對這個專案生效的設定，格式與上方的 `settings.json` 相同。
 - `.vscode/extensions.json`：這個專案推薦的套件清單，例如 Tailwind 專案：
 
-```json
+```json extensions.json
 {
   "recommendations": [
     "esbenp.prettier-vscode",
@@ -232,15 +219,18 @@ ln -sf ~/dotfiles/cursor/settings.json "$HOME/Library/Application Support/Cursor
 - `extensions.json` 只是建議，不會強制安裝；套件安裝後屬於各自電腦的編輯器。
 - Cursor 的市集可能沒有清單中的某個套件，遇到時請在套件面板手動搜尋替代品。
 
+
+# 依據與例外
+
+- Cursor 是 VSCode 分支：快捷鍵與 `settings.json` 幾乎相同；市集以 Open VSX 為主，內容／版本可能與 Visual Studio Marketplace 不同，**以編輯器內搜尋為準**。
+- 微軟閉源遠端套件（Remote - SSH、Dev Containers 等）授權綁 VSCode；Cursor 改用對應方案（見 {% post_link vscode-extension %}）。不要用 `.vsix` 硬裝繞過。
+- AI：VSCode 內建 GitHub Copilot；Cursor 內建 Tab／Chat／Agent。
+- 語言專用設定（如 `"[typescript]"`）會蓋過非語言的 Workspace 設定；縮排打架時先查 User 裡有沒有語言區塊。
+
+
 # 專有名詞中英對照
 
-## VSCode 與 Cursor 的差異
-
-- 分支（Fork）
-- 擴充套件市集（Extension Marketplace）
-- 閉源（Closed Source）
-
-## 內建功能與基本設定
+## 建議設定
 
 - 使用者設定（User Settings）
 - 工作區設定（Workspace Settings）
@@ -260,3 +250,10 @@ ln -sf ~/dotfiles/cursor/settings.json "$HOME/Library/Application Support/Cursor
 
 - 工作區（Workspace）
 - 推薦套件（Recommendations）
+
+## 依據與例外
+
+- 分支（Fork）
+- 擴充套件市集（Extension Marketplace）
+- 閉源（Closed Source）
+- 語言專用設定（Language-specific Settings）
