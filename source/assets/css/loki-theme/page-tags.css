@@ -1,0 +1,66 @@
+/* ==========================================================================
+   標籤雲頁：熱度色階
+   主題依文章數把每個標籤分成 tag-cloud-0 ～ tag-cloud-10 十一級（並用行內 font-size 放大字級）。
+   這裡讓顏色與粗細也跟著熱度走，字級、顏色、粗細三個訊號一致：
+     0～3 級：冷門，灰藍（--muted-text-color，淺底 5.4:1）
+     4～7 級：中等，深炭（--text-strong-color）
+     8～10 級：熱門，紅色粗體（--main-text-color，淺底 5.06:1；紅色只用在文字，不做色塊）
+   依賴：.tag-cloud > .tag-cloud-title、.tag-cloud-tags > a.tag-cloud-N（N = 0～10）。
+   ========================================================================== */
+.main-inner.page .tag-cloud-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px 20px;
+  line-height: 1.5;
+
+  a {
+    border-bottom: 0;
+    color: var(--muted-text-color);
+    overflow-wrap: anywhere; /* 班別名稱很長，窄螢幕要能換行 */
+    text-underline-offset: 4px;
+    transition: color var(--transition-fast);
+
+    &:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+    }
+
+    /* 中等：深炭 */
+    &:is(.tag-cloud-4, .tag-cloud-5, .tag-cloud-6, .tag-cloud-7) {
+      color: var(--text-strong-color);
+      font-weight: 500;
+    }
+
+    /* 熱門：紅色粗體 */
+    &:is(.tag-cloud-8, .tag-cloud-9, .tag-cloud-10) {
+      color: var(--main-text-color);
+      font-weight: 700;
+    }
+
+    &:hover {
+      color: var(--main-hover-color);
+      text-decoration-color: var(--main-color);
+    }
+  }
+}
+
+/* 手機：主題的行內字級最大到 27px，加上粗體很壓版面；窄螢幕改成三級固定字級（行內樣式要用 !important 才蓋得過） */
+@media (max-width: 767px) {
+  .main-inner.page .tag-cloud-tags {
+    gap: 6px 14px;
+
+    a {
+      font-size: 0.8125rem !important;
+
+      &:is(.tag-cloud-4, .tag-cloud-5, .tag-cloud-6, .tag-cloud-7) {
+        font-size: 1rem !important;
+      }
+
+      &:is(.tag-cloud-8, .tag-cloud-9, .tag-cloud-10) {
+        font-size: 1.1875rem !important;
+      }
+    }
+  }
+}

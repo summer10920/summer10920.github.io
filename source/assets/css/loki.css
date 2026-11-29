@@ -26,6 +26,7 @@
 /* ---- 各頁面 ---- */
 @import 'loki-theme/page-home.css'; /* 首頁文章卡片 */
 @import 'loki-theme/page-archive.css'; /* 分類總覽、歸檔與分類文章頁的時間軸 */
+@import 'loki-theme/page-tags.css'; /* 標籤雲：字級、顏色、粗細隨熱度變化 */
 @import 'loki-theme/page-post.css'; /* 文章內頁：卡片、h1～h6、連結、引用、分頁籤、提示框、手機版 */
 
 /* ---- 文章內頁的內容元件 ---- */
