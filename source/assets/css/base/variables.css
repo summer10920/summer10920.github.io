@@ -55,6 +55,13 @@
   /* ---- 行內程式碼：灰藍底（--chip-bg-color），紅色只用在文字 ---- */
   --code-text-color: #b0083f; /* 對 #e4e8ec 為 5.8:1 */
 
+  /* ---- 分類總覽：每個領域一個色相（深墨色，不用粉彩）。色塊上放白字、白底上放同色文字，對比都在 5:1 以上 ---- */
+  --cat-front: var(--main-strong-color); /* 前端：品牌紅（白字 5.24:1）；文字用 --main-text-color */
+  --cat-back: #1f7a7a; /* 後端與資料庫：白字 5.08:1 */
+  --cat-back-text: #1a6b6b; /* 白底文字 6.1:1 */
+  --cat-course: #3d4fa3; /* 課程與考試：白字／白底文字皆 7.4:1 */
+  --cat-tool: #8f5f0f; /* 工具與其他：白字／白底文字皆 5.5:1 */
+
   /* ---- 連結與焦點 ---- */
   --link-color: var(--text-color); /* 主題的 a 用它：平常用文字色，滑過用 --main-text-color */
   --focus-ring-color: var(--main-text-color); /* 深色區塊改在區塊上重設，見 base/reboot.css */

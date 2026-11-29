@@ -4,85 +4,125 @@
          .collection-title、.collection-year、.post-header::before（時間軸圓點與線）。
    ========================================================================== */
 
-/* 分類總覽：第一層（領域）做成卡片，標題是領域名稱；第二層（技術）在卡片內排成標籤，篇數是標籤右側的圓形徽章。
-   同一列的卡片等高；技術標籤超過 5 個的領域（目前是前端）獨占一整列，避免卡片又高又窄。
-   欄數隨視窗自動增減，手機寬度為單欄。
+/* 分類總覽：第一層（領域）是一張卡片，左側是領域色的直排書背（領域名稱直書、篇數在底部），
+   右側把第二層（技術）排成條列，篇數靠右對齊。每個領域一個色相（--cat-*），沒有指定的領域用深炭灰。
+   技術超過 5 個的領域（目前是前端）獨占一整列、條列分兩欄；同一列的卡片等高。欄數隨視窗自動增減，手機為單欄。
    依賴：.category-list > .category-list-item > .category-list-link / .category-list-count，
-         以及第二層的 .category-list-child。 */
+         第二層的 .category-list-child，以及領域連結的 href 結尾（用來對應顏色）。 */
 .main-inner.page.posts-expand {
   .category-all > .category-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 16px;
 
-    /* 領域卡片 */
+    /* 領域卡片：--domain 是書背色，--domain-text 是白底上的文字色 */
     > .category-list-item {
+      --domain: var(--dark-surface);
+      --domain-text: var(--text-color);
+      position: relative;
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      grid-template-rows: 1fr auto;
       margin: 0;
-      padding: 18px 22px 20px;
-      background: var(--surface-color);
+      background:
+        linear-gradient(var(--domain) 0 0) left / 48px 100% no-repeat,
+        var(--surface-color);
       border: 1px solid var(--border-color);
-      border-radius: 12px;
 
-      /* 技術標籤多的領域獨占一列 */
+      &:has(> .category-list-link[href$='%E5%89%8D%E7%AB%AF/']) {
+        --domain: var(--cat-front);
+        --domain-text: var(--main-text-color);
+      }
+      &:has(> .category-list-link[href$='%E5%BE%8C%E7%AB%AF%E8%88%87%E8%B3%87%E6%96%99%E5%BA%AB/']) {
+        --domain: var(--cat-back);
+        --domain-text: var(--cat-back-text);
+      }
+      &:has(> .category-list-link[href$='%E8%AA%B2%E7%A8%8B%E8%88%87%E8%80%83%E8%A9%A6/']) {
+        --domain: var(--cat-course);
+        --domain-text: var(--cat-course);
+      }
+      &:has(> .category-list-link[href$='%E5%B7%A5%E5%85%B7%E8%88%87%E5%85%B6%E4%BB%96/']) {
+        --domain: var(--cat-tool);
+        --domain-text: var(--cat-tool);
+      }
+
+      /* 技術多的領域獨占一列，條列分兩欄 */
       &:has(.category-list-child > .category-list-item:nth-child(6)) {
         grid-column: 1 / -1;
+
+        /* 窄螢幕不分欄：columns 的欄寬會撐大最小寬度，390px 以下會造成橫向溢出 */
+        @media (min-width: 640px) {
+          .category-list-child {
+            columns: 2;
+            column-gap: 32px;
+          }
+        }
       }
 
+      /* 書背：領域名稱直書；滑過時書背加深（只有領域連結本身被滑到才變） */
       > .category-list-link {
+        grid-area: 1 / 1;
+        padding: 16px 0 12px;
         border-bottom: 0;
-        color: var(--text-color);
-        font-size: 1.125rem;
+        color: var(--on-dark-color);
+        font-size: 1rem;
         font-weight: bold;
+        letter-spacing: 0.15em;
+        text-align: center;
+        writing-mode: vertical-rl;
+        justify-self: center;
+        transition: background-color var(--transition-fast);
 
-        &:hover {
-          color: var(--text-strong-color);
-          text-decoration: underline;
-          text-decoration-color: var(--main-color);
-          text-decoration-thickness: 2px;
+        /* 讓整條書背都能點，不只是文字本身 */
+        &::after {
+          content: '';
+          position: absolute;
+          inset: 0 auto 0 0;
+          width: 48px;
         }
       }
+      &:has(> .category-list-link:hover) {
+        background:
+          linear-gradient(color-mix(in srgb, var(--domain), #000 20%) 0 0) left / 48px 100% no-repeat,
+          var(--surface-color);
+      }
 
-      /* 領域的總篇數：小字，不搶標題；顏色要夠深才讀得到（#999 只有 2.9:1） */
+      /* 領域的總篇數：書背底部的白色數字 */
       > .category-list-count {
-        margin-left: 8px;
-        padding: 0;
+        grid-area: 2 / 1;
+        padding: 0 0 14px;
         background: none;
-        color: var(--muted-text-color);
-        font-size: 0.8125rem;
-
-        &::after {
-          content: ' 篇';
-        }
+        color: var(--on-dark-color);
+        font-size: 1rem;
+        font-weight: bold;
+        text-align: center;
       }
     }
 
-    /* 技術標籤 */
+    /* 技術條列 */
     .category-list-child {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 14px 0 0;
-      padding: 0;
+      grid-area: 1 / 2 / 3 / 3;
+      margin: 0;
+      padding: 8px 20px;
       list-style: none;
 
       > .category-list-item {
         position: relative;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
         margin: 0;
-        padding: 4px 6px 4px 14px;
-        white-space: nowrap;
-        border: 1px solid var(--border-strong-color);
-        transition: background-color var(--transition-fast);
+        padding: 7px 0;
+        border-bottom: 1px solid var(--chip-bg-color);
+        break-inside: avoid;
 
         > .category-list-link {
           border-bottom: 0;
           color: var(--text-color);
           font-size: 0.9375rem;
-          transition: color var(--transition-fast);
 
-          /* 篇數是連結的兄弟節點，不在連結裡；讓連結鋪滿整個標籤，滑到篇數或空白處也能點 */
+          /* 篇數是連結的兄弟節點，不在連結裡；讓連結鋪滿整列，滑到篇數或空白處也能點 */
           &::after {
             content: '';
             position: absolute;
@@ -90,34 +130,21 @@
           }
         }
 
-        /* 篇數：圓形徽章，平常深灰藍、滑過變品牌紅（站上其餘元素是直角，只有這個用圓） */
+        /* 篇數：領域色文字，靠右對齊 */
         > .category-list-count {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 22px;
-          height: 22px;
           padding: 0;
-          background: var(--dark-surface);
-          border-radius: 50%;
-          color: var(--on-dark-color);
-          font-size: 0.75rem;
+          background: none;
+          color: var(--domain-text);
+          font-size: 0.875rem;
           font-weight: bold;
-          transition:
-            background-color var(--transition-fast),
-            color var(--transition-fast);
         }
 
-        &:hover {
-          background: var(--dark-surface);
-
-          > .category-list-link {
-            color: var(--on-dark-color);
-          }
-
-          > .category-list-count {
-            background: var(--main-strong-color);
-          }
+        &:hover > .category-list-link {
+          color: var(--text-strong-color);
+          text-decoration: underline;
+          text-decoration-color: var(--domain);
+          text-decoration-thickness: 2px;
+          text-underline-offset: 3px;
         }
       }
     }
