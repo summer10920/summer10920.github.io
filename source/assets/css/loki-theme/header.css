@@ -53,13 +53,15 @@
         padding: 0;
       }
 
-      /* 手機版的選單開關（漢堡圖示）與搜尋圖示：主題預設是深色，疊在遮罩上要換成白色才看得到 */
-      .toggle-line {
-        background: var(--on-dark-color);
-      }
-
+      /* 手機版選單／搜尋：蓋過 NexT `.site-nav-toggle .toggle .toggle-line { background: var(--text-color) }`
+         與 `.toggle { color: var(--text-color) }`；兩邊要用同一組選擇器，避免只改到搜尋圖示 */
+      .site-nav-toggle .toggle,
       .site-nav-right .toggle {
         color: var(--on-dark-color);
+
+        .toggle-line {
+          background: var(--on-dark-color);
+        }
       }
 
       .site-title {
