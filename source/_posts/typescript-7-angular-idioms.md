@@ -18,16 +18,16 @@ TypeScript 7 系列的 Angular 慣用語篇：同一份 OrderDesk 的 `Order`／
 
 本系列主線：{% post_link typescript-7-foundations 基礎 %}、{% post_link typescript-7-typesystem 型別系統進階 %}、{% post_link typescript-7-projects 專案組織 %}、{% post_link typescript-7-production 上線與驗證 %}、{% post_link typescript-7-tsconfig-cheatsheet tsconfig 速查 %}。框架篇與本篇對照的是 {% post_link typescript-7-react-idioms React 慣用語 %}；兩邊共用的只有不依賴框架的 schema 與型別。
 
-本篇鎖定 TypeScript 7.0.2 與 Angular 20+（Signals-first：`input()`／`output()`／`model`、`inject()`、`@if`／`@for`／`@switch`）。不把建構子 DI、`*ngIf`／`*ngFor` 當主線寫法。驗證函式庫沿用上線篇的 zod 4.x 接縫；schema 與品牌型別來自 {% post_link typescript-7-production 上線與驗證 %}，領域形狀來自 {% post_link typescript-7-foundations 基礎 %}。
+本篇鎖定 TypeScript 7.0.2 與 Angular 22（Signals-first：`input()`／`output()`／`model`、`inject()`、`@if`／`@for`／`@switch`／`@let`）。不把建構子 DI、`*ngIf`／`*ngFor` 當主線寫法；Angular 本身的寫法細節見 {% post_link angular-22-components Angular 22.2.7 元件與模板 %}、{% post_link angular-22-di Angular 22.2.7 依賴注入 %}、{% post_link angular-22-forms Angular 22.2.7 表單 %}，本篇只談「型別在哪一層守住」。驗證函式庫沿用上線篇的 zod 4.x 接縫；schema 與品牌型別來自 {% post_link typescript-7-production 上線與驗證 %}，領域形狀來自 {% post_link typescript-7-foundations 基礎 %}。
 
 {% note warning %}
 **編輯器與 CLI 可能不是同一個 TypeScript**
-專案組織篇已提過：Vue、MDX、Astro、Svelte，以及 Angular 的模板檢查，多半還吃 TypeScript 的程式化 API。TypeScript 7 原生編譯器（Go）目前沒有那套 API，官方建議常見組合是 CLI 用 7.0 做專案層級檢查、編輯器維持 6.x。Angular Language Service 負責模板內的型別提示；它能不能完整吃到 7.0，取決於當下的 language-service／`ngc` 整合，不是 `tsc` 本身保證的。本篇示範的是「程式碼該怎麼寫」；模板 narrowing 的機制用對照說明，不假裝我在本機用 Angular Language Service 對 TS 7 跑過完整後台專案。
+專案組織篇已提過：Vue、MDX、Astro、Svelte，以及 Angular 的模板檢查，多半還吃 TypeScript 的程式化 API。TypeScript 7 原生編譯器（Go）目前沒有那套 API，官方常見建議是 CLI 用 7.0 做專案層級檢查、編輯器維持 6.x。Angular 的模板型別檢查由 Angular 編譯器（`ngc`）負責，Language Service 負責編輯器內的提示；兩者能不能完整對上 TypeScript 7.0，取決於你鎖定的 Angular 版本與其 TypeScript peer 範圍。升級工具鏈時，先用一個最小的 `@switch` 模板當煙霧測試，確認模板內的縮小與錯誤訊息都正常。
 {% endnote %}
 
 {% note info %}
 **範例怎麼讀**
-有檔名的區塊可存成同名檔。`order-model.ts`、`order-schema.ts`、`order-id.ts`、`result.ts` 是框架無關的共用層，用 `tsc` 就能檢查。標了 `.ts` 的 Angular service／component，以及 `.html` 模板，假設 Angular 20+ 的 standalone 元件與 `strictTemplates`；那些區塊我沒有在本機開完整 Angular workspace 編譯，標示為「慣用語示範」。模板插值只出現在程式碼圍欄內，避免 Hexo 的 Nunjucks 吃掉雙花括號。
+`order-model.ts`、`order-schema.ts`、`order-id.ts`、`result.ts` 是框架無關的共用層，存成同名檔用 `tsc` 就能檢查。標了 `.ts` 的 Angular service、component，以及 `.html` 模板，假設 Angular 22 的 standalone 元件與 `strictTemplates`，需要放進一個 Angular workspace 才能編譯；文中標註的模板錯誤以你專案的 `ng build` 輸出為準。模板裡的雙花括號只出現在程式碼圍欄內。
 {% endnote %}
 
 # 為什麼後台 Order 進 Angular 還會痛
@@ -155,16 +155,13 @@ export class OrderDetailWrongComponent implements OnInit {
 ```
 
 ```html order-detail.wrong.html
-<!-- order-detail.wrong.html —— 錯：*ngIf 結構指令常讓縮小失效 -->
-<section *ngIf="order as o">
-  <h1>訂單 {{ o.id }}</h1>
-  <p *ngIf="o.payment.kind === 'paid'">
-    <!-- 許多設定下，這裡存取 paidAt / method 仍被當成 PaymentStatus 聯合成員 -->
-    已付款時間 {{ o.payment.paidAt }}
-  </p>
-  <p *ngIf="o.payment.kind === 'failed'">
-    失敗原因 {{ o.payment.reason }}
-  </p>
+<!-- order-detail.wrong.html —— 錯：把 signal 呼叫當成「可縮小的變數」 -->
+<section>
+  @if (order().payment.kind === 'paid') {
+    <!-- 條件成立了，但 order() 是函式呼叫；TypeScript 不縮小呼叫結果 -->
+    <!-- 這裡讀 order().payment.paidAt 會被 strictTemplates 擋下：PaymentStatus 沒有 paidAt -->
+    <p>已付款時間 {{ order().payment.paidAt }}</p>
+  }
 </section>
 ```
 
@@ -172,7 +169,7 @@ export class OrderDetailWrongComponent implements OnInit {
 
 - `http.get<Order>(...)`：泛型只告訴編譯器「我保證這是 `Order`」。JSON 進來時型別早已擦除；髒資料、缺欄、字串價格，全部靜默通過。上線篇的結論在這裡同樣成立：邊界要 `parse`，不能 `as`。
 - `paramMap.get('id')`：路由給的永遠是 `string | null`。上線篇的 `OrderId` 品牌在這裡被丟掉；`'亂寫'` 與 `'A1001'` 對 TypeScript 沒差。
-- `*ngIf` 分支：在 `.ts` 裡 `switch (payment.kind)` 會縮小；在模板裡舊結構指令對聯合成員的縮小不可靠。客服畫面可能在「已付款」分支讀到 `undefined` 的 `paidAt`，或在型別檢查開得很嚴時被擋、開得鬆時靜默錯。
+- signal 讀取後的縮小：在 `.ts` 裡 `switch (payment.kind)` 會縮小，但 signal 要用 `order()` 讀，TypeScript 只縮小「變數與屬性路徑」，不縮小「函式呼叫的結果」。同樣的 `@if`／`@switch` 寫在 `order().payment.kind` 上，區塊內的 `paidAt` 還是被看成可能不存在。解法是先 `@let` 取一個名字，第四章會逐步展開。
 
 {% mermaid graph TB %}
 API["HTTP JSON<br/>unknown"] --> SVC["OrderService"]
@@ -183,8 +180,8 @@ ROUTE -->|"錯：裸字串"| BARE["id: string"]
 ROUTE -->|"對：parseOrderId"| BRAND["OrderId"]
 OK --> TPL["模板 @switch"]
 BRAND --> CMP
-TPL -->|"錯：*ngIf"| LOST["縮小丟掉"]
-TPL -->|"對：@switch"| NARROW["PaidPayment 專屬欄位"]
+TPL -->|"錯：對 order() 呼叫縮小"| LOST["縮小丟掉"]
+TPL -->|"對：@let 取名再 @switch"| NARROW["PaidPayment 專屬欄位"]
 
 classDef bad fill:#f8d7da,stroke:#842029,color:#842029
 classDef good fill:#d1e7dd,stroke:#0f5132,color:#0f5132
@@ -211,8 +208,8 @@ Angular 可以開 `strictTemplates`，讓模板表達式也走型別檢查。這
 ## 本篇後面各章擋哪一段
 
 - 第二章：service 邊界——`inject(HttpClient)`、parse once、Signal／Observable 只暴露 `Order`。
-- 第三章：DI 與元件輸入——`inject()`、`input()`／`output()`／`model`，把已驗證的 `Order` 當 input。
-- 第四章：模板 narrowing——`@if`／`@switch` 對 `PaymentStatus`；對照 `*ngIf` 為什麼容易丟縮小。
+- 第三章：DI 與元件輸入——`inject()`、`InjectionToken`、`input()`／`output()`／`model`，把已驗證的 `Order` 當 input。
+- 第四章：模板 narrowing——為什麼 signal 讀取不縮小、`@let` 與 `@if (…; as …)` 怎麼救、`*ngIf` 的位置。
 - 第五章：Forms——響應式表單值型別、送出時 schema `safeParse`、逐欄錯誤對整單退回。
 - 第六章：路由／Guard／`OrderId`——參數驗證位置；與 React 篇共用 schema。
 
@@ -418,41 +415,52 @@ export class OrderObservableService {
 
 不要回傳 `Observable<Order>` 卻在錯誤時讓訂閱端拿到殘缺物件。要嘛 `OrderFetchResult`，要嘛失敗時走 `throwError` 並在上層統一處理——但後者會把「驗證失敗」與「HTTP 500」混成同一條錯誤通道，後台通常比較不好拆訊息。
 
-## 易混點：httpResource 也不能取代 schema
+## 易混點：httpResource 的泛型也是斷言
 
-Angular 20+ 有 `httpResource`（版本演進中，穩定性依你鎖定的次版為準）：它把請求狀態變成 Signal，很適合列表與詳情頁的 loading／error UI。它解決的是「請求生命週期」，不是「JSON 是否符合 Order」。
+Angular 22 的 `httpResource` 是穩定 API，把請求的 loading／error／value 都做成 signal，很適合列表與詳情頁。它管的是「請求生命週期」，不是「JSON 是否符合 Order」：`httpResource<Order>(...)` 的 `Order` 與 `http.get<Order>` 一樣只是斷言。差別是它提供 `parse` 選項，讓你把驗證放在邊界上。
 
-```ts order.resource.sketch.ts
-// order.resource.sketch.ts —— 觀念：resource 管生命週期，schema 管形狀
-import { inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+```ts order.resource.ts
+// order.resource.ts —— httpResource + parse：生命週期交給 resource，形狀交給 schema
+import { Injectable, signal } from '@angular/core';
+import { httpResource } from '@angular/common/http';
 import { safeParseOrder } from './order-schema';
 import type { Order } from './order-model';
 
-// 示意：自己包一層「載入 + parse」；不要以為框架的 resource 泛型等於驗證
-export function loadOrderParsed(id: string): Promise<Order> {
-  const http = inject(HttpClient);
-  return firstValueFrom(http.get(`/api/orders/${id}`)).then((raw) => {
-    const parsed = safeParseOrder(raw);
-    if (!parsed.success) {
-      throw new Error(parsed.error.issues.map((i) => i.message).join('; '));
-    }
-    return parsed.data;
-  });
-}
+@Injectable({ providedIn: 'root' })
+export class OrderResourceService {
+  readonly orderId = signal<string | null>(null);
 
-// 下面這行若寫成 httpResource<Order>(...)，仍然只是斷言層級的型別參數
-const _unusedId = signal('A1001');
-void _unusedId;
-void loadOrderParsed;
+  // 網址函式回傳 undefined 時不送請求；orderId 變了才重新請求
+  readonly order = httpResource<Order>(
+    () => {
+      const id = this.orderId();
+      return id === null ? undefined : `/api/orders/${id}`;
+    },
+    {
+      // raw 是 HTTP 層拿到的 unknown；驗證失敗丟錯，resource 進入 error 狀態
+      parse: (raw: unknown): Order => {
+        const parsed = safeParseOrder(raw);
+        if (!parsed.success) {
+          throw new Error(parsed.error.issues.map((issue) => issue.message).join('; '));
+        }
+        return parsed.data;
+      },
+    },
+  );
+}
 ```
+
+**解析**
+
+- `parse` 之前，回應是 `unknown`；通過之後 `order.value()` 才是 `Order | undefined`（還沒有值時是 `undefined`）。
+- 驗證失敗與 HTTP 失敗，resource 都會落在 `error` 狀態，兩者不易分開呈現。若後台需要「欄位錯誤」與「連線錯誤」不同的畫面，仍建議用本章主線的 `OrderLoadState`。
+- 在 `error` 狀態直接讀 `value()` 會丟例外（見 {% post_link angular-22-http Angular 22.2.7 HTTP 入門 %}），模板裡先看 `hasValue()` 或 `status()`。
 
 條件 → 選擇：
 
 - 需要把驗證錯誤與 HTTP 錯誤分開呈現 → 自管 `OrderLoadState`（本章主線）。
-- 只需 loading／error／value，且你另有攔截器保證形狀 → 仍建議在 map／loader 內 `safeParse`。
-- 不要期待：`get<Order>`、`httpResource<Order>`、`as Order` 任一者能擋髒 JSON。
+- 只需 loading／error／value，且網址會跟著 signal 變 → `httpResource` 加 `parse`。
+- 不要期待：`get<Order>`、`httpResource<Order>`、`as Order` 任一者能擋髒 JSON；擋的是 `parse` 裡那道 `safeParse`。
 
 {% note info %}
 **parse once 的意思**
@@ -463,7 +471,7 @@ void loadOrderParsed;
 
 # DI 與元件輸入：inject、input、output、model
 
-Angular 20+ 元件如何用 `inject()` 取依賴、用 `input()`／`output()`／`model` 傳遞已驗證的 `Order`，以及為什麼不要再用建構子 DI 當預設寫法。
+Angular 22 元件如何用 `inject()` 取依賴、用 `input()`／`output()`／`model` 傳遞已驗證的 `Order`，以及為什麼不要再用建構子 DI 當預設寫法。
 
 ## inject()：依賴從欄位來，不從建構子參數來
 
@@ -520,6 +528,92 @@ export class OrderDetailComponent {
 - `model<string>('')`：給需要雙向綁定的草稿狀態。父層可用雙向綁定語法同步；送出前仍要走第五章的 schema。
 - `output<OrderStatus>()`：事件值型別明確。父層 handler 的參數就是 `OrderStatus`，不會退回 `any`。
 - `computed`：從 `order()` 派生 UI 字串與加總；訂單 input 變了自動重算。
+
+## InjectionToken：沒有類別的依賴也要有型別
+
+`inject()` 的參數通常是 service 類別，類別本身就是型別。但 API 位址、功能開關、分頁大小這類設定沒有類別可用，若只用字串當 key，`inject('API_BASE')` 的回傳是 `unknown` 或需要斷言。`InjectionToken<T>` 把型別綁在 token 上。
+
+```ts app-config.ts
+// app-config.ts —— 型別化的設定 token
+import { InjectionToken } from '@angular/core';
+
+export interface OrderDeskConfig {
+  readonly apiBase: string;
+  readonly pageSize: number;
+  readonly enableRefund: boolean;
+}
+
+export const ORDER_DESK_CONFIG = new InjectionToken<OrderDeskConfig>('ORDER_DESK_CONFIG');
+
+// app.config.ts 裡提供：
+// providers: [{ provide: ORDER_DESK_CONFIG, useValue: { apiBase: '/api', pageSize: 20, enableRefund: false } }]
+
+// 使用端（在注入環境，例如欄位初始化）：
+// private readonly config = inject(ORDER_DESK_CONFIG); // 型別是 OrderDeskConfig
+```
+
+**解析**
+
+- `new InjectionToken<OrderDeskConfig>(...)`：型別參數決定 `inject(ORDER_DESK_CONFIG)` 的回傳型別，使用端不需要斷言。
+- `provide` 那邊的 `useValue` 會對照 `OrderDeskConfig` 檢查嗎？不會完整檢查：`providers` 陣列的型別很寬，漏欄位的 `useValue` 可能通過編譯。要擋，就把提供包成函式：`provideOrderDeskConfig(config: OrderDeskConfig): Provider`，由函式簽名把關。
+- 還有一個執行期邊界：設定若來自 `window.__CONFIG__` 或 `fetch('/config.json')`，同樣是 `unknown`，要先 `safeParse` 再交給 token，與 HTTP 回應同一道理。
+
+## input 的 transform：模板屬性是字串
+
+在模板裡寫 `<app-qty qty="3" />`（沒有方括號）時，傳進去的是字串 `'3'`，不是數字。`input()` 的 `transform` 選項負責在邊界轉型，並且讓 input 的「寫入型別」與「讀出型別」分開。
+
+```ts qty-badge.component.ts
+// qty-badge.component.ts —— input transform：寫入型別與讀出型別不同
+import { Component, booleanAttribute, input, numberAttribute } from '@angular/core';
+
+@Component({
+  standalone: true,
+  selector: 'app-qty-badge',
+  template: `<span [class.low]="low()">{{ qty() }}</span>`,
+})
+export class QtyBadgeComponent {
+  // 讀出是 number；模板可以寫 qty="3"（字串）或 [qty]="3"（數字）
+  readonly qty = input(0, { transform: numberAttribute });
+  // 讀出是 boolean；模板可以寫 low（空屬性）或 low="false"
+  readonly low = input(false, { transform: booleanAttribute });
+}
+```
+
+**解析**
+
+- `input(0, { transform: numberAttribute })` 的型別是「寫入 `unknown`、讀出 `number`」。`numberAttribute` 遇到無法轉成數字的字串會回傳 `NaN`（或你給的 fallback），不會報錯：型別只保證是 `number`，不保證是合法數量。
+- 不要期待：`transform` 能取代驗證。它只負責把屬性語法轉成型別，業務規則（數量要正整數）仍在邊界 `safeParse`。
+- 路由參數也是這個形狀：啟用 `withComponentInputBinding()` 後，路由參數可以直接綁到元件的 `input()`，拿到的是字串，仍需 `parseOrderId`（第六章）。
+
+## Observable 接進 Signal：undefined 從哪來
+
+既有 RxJS 管線要交給模板時，`toSignal` 是橋。它的型別有一個容易忽略的細節：訂閱到第一個值之前 signal 要有值，預設就是 `undefined`，所以型別是 `Signal<T | undefined>`。
+
+```ts order-feed.component.ts
+// order-feed.component.ts —— toSignal 的三種型別結果
+import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { OrderObservableService, type OrderFetchResult } from './order.service.observable';
+import type { OrderId } from './order-id';
+
+@Component({ standalone: true, selector: 'app-order-feed', template: '' })
+export class OrderFeedComponent {
+  private readonly orders = inject(OrderObservableService);
+
+  // 預設：Signal<OrderFetchResult | undefined>；模板要處理「還沒有值」
+  readonly maybe = toSignal(this.orders.fetch('A1001' as OrderId));
+
+  // 給初始值：Signal<OrderFetchResult | { ok: false; messages: string[] }>；undefined 消失
+  readonly withInitial = toSignal(this.orders.fetch('A1001' as OrderId), {
+    initialValue: { ok: false, messages: ['尚未載入'] } as const,
+  });
+}
+```
+
+- `toSignal(source)`：型別含 `undefined`，模板裡每次讀都要先擋；這是它誠實的地方，不是缺點。
+- `initialValue`：給了就沒有 `undefined`，但要自己決定「尚未載入」在領域上長什麼樣子。上面的 `as const` 只是示意；實務上會用 `OrderLoadState` 的 `idle`／`loading` 當初始值。
+- `requireSync: true`：只適合同步發值的來源（例如 `BehaviorSubject`、帶 `startWith` 的管線）；來源沒有同步發值時會丟執行期錯誤，不是型別錯誤。
+- 上面範例為了簡短用了 `as OrderId`；正式程式碼這個值只能來自 `parseOrderId`（第六章）。
 
 ## 錯：用 @Input 可選屬性 + 建構子 DI 混寫
 
@@ -680,47 +774,55 @@ export function paymentLabel(payment: PaymentStatus): string {
 }
 ```
 
-在 `.ts` 裡，`case 'paid'` 之後 `payment.method` 合法。模板若無法同等縮小，你會被迫把顯示邏輯全部搬回 `.ts`，或在模板裡用可選鏈吞掉錯誤——後台畫面就會出現空白的「已付款時間」。
+在 `.ts` 裡，`case 'paid'` 之後 `payment.method` 合法。模板若無法同等縮小，你會被迫把顯示邏輯全部搬回 `.ts`，或在模板裡用可選鏈吞掉錯誤——後台畫面就會出現空白的「已付款時間」。下面先看哪種模板寫法會失去縮小，再看怎麼寫。
 
-## 對：用 @switch 對 kind 分支
+## 錯：對 signal 的讀取結果做縮小
+
+`order` 是 `InputSignal<Order>`，要讀值必須呼叫 `order()`。直覺會把 `@switch (order().payment.kind)` 寫下去，然後在 `@case ('paid')` 裡讀 `order().payment.paidAt`。這份模板編譯不過：
+
+```html order-detail.wrong-narrow.html
+<!-- order-detail.wrong-narrow.html —— 錯：呼叫結果不會被縮小 -->
+@switch (order().payment.kind) {
+  @case ('paid') {
+    <!-- 預期錯誤：Property 'paidAt' does not exist on type 'PaymentStatus'（PendingPayment 等成員沒有） -->
+    <p>{{ order().payment.paidAt }}</p>
+  }
+}
+```
+
+**機制**
+
+- TypeScript 的縮小只追蹤「參照」：變數、參數、屬性存取路徑，例如 `payment.kind`。`order()` 是函式呼叫，每次呼叫理論上都可能回傳不同的值，所以編譯器不會假設「上一行的 `order()` 與這一行的 `order()` 是同一個物件」。
+- 模板會被編譯成 TypeScript 來檢查，所以這條規則直接作用在模板上。`.ts` 裡你不會踩到，是因為你本來就會寫 `const payment = this.order().payment`，先取名字。
+- 這同時是 signal 的缺點與優點：缺點是不能直接縮小；優點是型別系統誠實地告訴你「這個值可能在兩次讀取之間變了」。
+
+## 對：@let 取名，再 @switch
+
+解法是把 signal 的讀取結果先存成一個名字。Angular 18.1 起的 `@let` 宣告的是唯讀區域變數，名字背後是固定的值，縮小就能生效。
 
 ```html order-detail.html
-<!-- order-detail.html —— 對：控制流程保留判別聯合縮小 -->
+<!-- order-detail.html —— 對：@let 取名後，@switch 的縮小生效 -->
 <article>
-  <header>
-    <h1>訂單詳情</h1>
-    <p>件數：顯示於元件 computed</p>
-  </header>
+  <h1>訂單詳情</h1>
 
   <section>
     <h2>付款</h2>
-    @switch (order().payment.kind) {
+    @let payment = order().payment;
+    @switch (payment.kind) {
       @case ('pending') {
         <p>等待買家付款</p>
       }
       @case ('paid') {
-        <p>
-          已付款（
-          {{ order().payment.method }}
-          ）時間
-          {{ order().payment.paidAt }}
-        </p>
+        <p>已付款（{{ payment.method }}）時間 {{ payment.paidAt }}</p>
         <button type="button" (click)="markShipped()">標記出貨</button>
       }
       @case ('refunded') {
-        <p>
-          退款金額
-          {{ order().payment.amount }}
-          ，時間
-          {{ order().payment.refundedAt }}
-        </p>
+        <p>退款金額 {{ payment.amount }}，時間 {{ payment.refundedAt }}</p>
       }
       @case ('failed') {
-        <p>
-          失敗原因：
-          {{ order().payment.reason }}
-        </p>
+        <p>失敗原因：{{ payment.reason }}</p>
       }
+      @default never;
     }
   </section>
 
@@ -728,9 +830,7 @@ export function paymentLabel(payment: PaymentStatus): string {
     <h2>明細</h2>
     <ul>
       @for (item of order().items; track item.sku) {
-        <li>
-          {{ item.name }} × {{ item.qty }}（{{ item.price }}）
-        </li>
+        <li>{{ item.name }} × {{ item.qty }}（{{ item.price }}）</li>
       }
     </ul>
   </section>
@@ -739,70 +839,68 @@ export function paymentLabel(payment: PaymentStatus): string {
     <h2>客服備註草稿</h2>
     <label>
       備註
-      <input
-        [value]="noteDraft()"
-        (input)="noteDraft.set($any($event.target).value)"
-      />
+      <input [value]="noteDraft()" (input)="onNoteInput($event)" />
     </label>
   </section>
 </article>
 ```
 
-在 `strictTemplates` 開啟、且語言服務有正確接到控制流程縮小的前提下，`@case ('paid')` 區塊內的 `order().payment.method`／`paidAt` 應被視為 `PaidPayment` 的欄位。這正是基礎篇「半頁預告」說的：縮小在模板裡要用 Angular 自己的控制流程語法才有效。
+**解析**
 
-{% mermaid graph TB %}
-P["order().payment<br/>PaymentStatus"] --> S{"@switch kind"}
-S -->|"pending"| A["PendingPayment"]
-S -->|"paid"| B["PaidPayment<br/>method, paidAt"]
-S -->|"refunded"| C["RefundedPayment<br/>amount, refundedAt"]
-S -->|"failed"| D["FailedPayment<br/>reason"]
+- `@let payment = order().payment;`：只讀一次，`payment` 在整個區塊內是同一個值。`@case ('paid')` 內 `payment.method`、`payment.paidAt` 被看成 `PaidPayment` 的欄位。
+- `@default never;`：Angular 的窮盡檢查語法，等同 `.ts` 裡的 `assertNever`。之後在 `PaymentStatus` 加一個 `disputed`，這份模板會編譯失敗並點名漏掉的值；上面少寫任何一個 `@case` 同樣會失敗。
+- 輸入事件不要寫 `$any($event.target).value`：`$any` 等於關掉檢查。把處理邏輯放回元件，用有型別的函式接事件（下一節）。
 
-classDef hit fill:#d1e7dd,stroke:#0f5132,color:#0f5132
-classDef base fill:#f8f9fa,stroke:#6c757d,color:#343a40
-
-class P,S base
-class A,B,C,D hit
-{% endmermaid %}
-
-## 錯：*ngIf 舊寫法為何容易丟掉縮小
-
-```html order-payment.ngif.html
-<!-- order-payment.ngif.html —— 錯／舊：結構指令對聯合縮小不友善 -->
-<ng-container *ngIf="order() as o">
-  <p *ngIf="o.payment.kind === 'paid'">
-    {{ o.payment.paidAt }}
-    {{ o.payment.method }}
-  </p>
-  <p *ngIf="o.payment.kind === 'failed'">
-    {{ o.payment.reason }}
-  </p>
-</ng-container>
-```
-
-機制上的差異可以記成三點：
-
-- `*ngIf="條件"` 的「真值分支」在型別系統裡，不一定等價於 TypeScript 控制流分析對同一條件的縮小。聯合成員的可辨識欄位（`kind`）尤其容易掉。
-- 多個並列的 `*ngIf` 不是窮盡檢查：新增 `disputed` 狀態時，模板不會像 `assertNever` 那樣逼你補分支。
-- 微語法糖（`as o`）只是別名，不自動把 `o.payment` 縮成某一個成員。
-
-勉強寫法是把一切顯示字串在 `.ts` 算好再綁到模板。這能跑，但會讓模板變成「字串投影」，付款狀態的專屬動作（例如只有 `paid` 能出貨）仍要在模板或方法裡重複判斷。主線仍建議 `@switch`。
-
-## @if 搭配別名：把縮小結果固定住
-
-有時你只關心單一狀態，可以用 `@if` 加別名，避免在區塊裡重複寫長路徑：
-
-```html order-paid-banner.html
-<!-- order-paid-banner.html —— @if 別名：在區塊內當 PaidPayment 用 -->
-@if (order().payment; as payment) {
-  @if (payment.kind === 'paid') {
-    <aside>
-      付款方式 {{ payment.method }}｜{{ payment.paidAt }}
-    </aside>
+```ts order-detail.note.ts
+// order-detail.note.ts —— 元件裡有型別的事件處理（補在 OrderDetailComponent 內）
+onNoteInput(event: Event): void {
+  const target = event.target;
+  if (target instanceof HTMLInputElement) {
+    this.noteDraft.set(target.value);
   }
 }
 ```
 
-內層條件成立後，`payment` 應被縮成 `PaidPayment`。若你的 language-service 版本對巢狀 `@if` 縮小不完整，把標籤邏輯退回 `paymentLabel()` 這類純函式是穩妥後備，不要用 `as any` 或非空斷言硬闖。
+`instanceof HTMLInputElement` 是一個真正的守衛：`event.target` 的型別只是 `EventTarget | null`，守衛之後才有 `value`，不需要斷言。
+
+{% mermaid graph TB %}
+CALL["order().payment.kind<br/>函式呼叫"] -->|"不縮小"| BAD["paidAt 讀不到"]
+LET["@let payment = order().payment"] --> SW{"@switch payment.kind"}
+SW -->|"paid"| OKP["PaidPayment<br/>method, paidAt"]
+SW -->|"default never"| EX["漏 case 就編譯失敗"]
+
+classDef good fill:#d1e7dd,stroke:#0f5132,color:#0f5132
+classDef bad fill:#f8d7da,stroke:#842029,color:#842029
+classDef base fill:#f8f9fa,stroke:#6c757d,color:#343a40
+
+class CALL base
+class BAD bad
+class LET,SW,OKP,EX good
+{% endmermaid %}
+
+## @if 的 as 別名：只關心單一狀態時
+
+只在乎「已付款」這一種狀態時，用 `@if` 加別名，區塊內同樣是固定的名字：
+
+```html order-paid-banner.html
+<!-- order-paid-banner.html —— @if 別名：區塊內縮成 PaidPayment -->
+@let payment = order().payment;
+@if (payment.kind === 'paid') {
+  <aside>付款方式 {{ payment.method }}｜{{ payment.paidAt }}</aside>
+}
+```
+
+`@if (order().note; as note)` 這種「可選值取出」的寫法也一樣：`as` 之後的 `note` 是 `string`，區塊內不需要再判斷 `undefined`。
+
+## 與 *ngIf 的關係
+
+舊的 `*ngIf` 並不是「不會縮小」：`NgIf` 指令宣告了型別守衛（template guard），`*ngIf="payment.kind === 'paid'"` 在變數上同樣能縮小。同樣的 signal 呼叫限制也適用，所以 `order().payment.kind` 不管用 `*ngIf` 還是 `@if` 都會踩到。它被淘汰的理由在別處：
+
+- 官方已把 `NgIf`、`NgForOf`、`NgSwitch` 標為棄用，方向是移除，新程式碼應該用內建控制流程。
+- 多個並列的 `*ngIf` 沒有窮盡檢查：新增 `disputed` 狀態時，不會有任何編譯錯誤逼你補畫面；`@switch` 加 `@default never;` 才有。
+- 使用 `*ngIf` 必須匯入 `NgIf` 或 `CommonModule`；漏了只會得到警告，畫面行為卻是錯的（細節在 {% post_link angular-22-components Angular 22.2.7 元件與模板 %}）。
+
+舊碼遷移中可以暫時保留，新畫面不要新增。
 
 ## 列表：@for 與 track
 
@@ -821,24 +919,22 @@ class A,B,C,D hit
 - `track item.sku`：SKU 在 OrderDesk 明細內應唯一；不要 `track $index` 除非列表真的沒有穩定 id。
 - `@empty`：處理空陣列 UI。若 schema 要求 `items.min(1)`，成功 parse 的訂單理論上不會進 `@empty`；若進了，代表有人略過 service 邊界直接塞物件。
 
-## 易混點：模板檢查 ≠ tsc 檔案檢查
+## 易混點：模板檢查與 tsc 檔案檢查
 
-`.ts` 檔案的縮小由 TypeScript 編譯器負責；模板表達式由 Angular 編譯器／Language Service 轉成可檢查的型別資訊。兩者相關，但不是同一個進程。
+`.ts` 檔案的縮小由 TypeScript 編譯器負責；模板表達式由 Angular 編譯器轉成可檢查的 TypeScript，再交給型別系統。兩者規則相同（所以才會有「呼叫結果不縮小」這種共通限制），但跑在不同的流程裡。
 
-誠實上限（與專案組織篇一致）：
-
-- CLI：你可以用 TypeScript 7.0.2 的 `tsc`／建置管線做專案層級檢查（視 Angular 當版對 TS 版本的 peer range）。
-- 編輯器：Angular Language Service 長期依賴 TypeScript 的程式化 API；在 7.0 原生編譯器尚未提供同等 API 前，編輯器端常需並排保留 6.x。
-- 本篇不宣稱「在 TS 7 + 某版 Angular Language Service 下，每一個 `@case` 縮小都已實機綠燈」。寫作時以 Angular 控制流程的設計意圖與社群慣用語為準；你升級工具鏈時，用一個最小 `@switch (payment.kind)` 案例當煙霧測試。
+- CLI：用 TypeScript 7.0.2 的 `tsc` 做專案層級檢查，模板檢查走 `ng build` 的 `ngc`；是否支援 7.0 看你鎖定的 Angular 版本的 TypeScript peer 範圍。
+- 編輯器：Angular Language Service 依賴 TypeScript 的程式化 API；在 7.0 原生編譯器尚未提供同等 API 前，編輯器端常需並排保留 6.x，提示與 CLI 結果偶爾不一致時，以 CLI 為準。
+- 升級工具鏈時，用一個最小的 `@let payment = …; @switch (payment.kind)` 案例當煙霧測試，確認 `@case` 內的縮小與 `@default never;` 的錯誤都還在。
 
 {% note warning %}
 **不要為了通過模板檢查而把聯合拆成 any**
-若 language-service 對某個巢狀表達式誤報，優先把分支搬到純函式（`paymentLabel`、`canShip(order)`），而不是 `order().payment as PaidPayment`。斷言會讓上線篇建好的邊界重新開一個洞。
+若某個巢狀表達式報錯，優先把分支搬到純函式（`paymentLabel`、`canShip(order)`），或先用 `@let` 取名，而不是 `$any(...)` 或 `order().payment as PaidPayment`。斷言會讓上線篇建好的邊界重新開一個洞。
 {% endnote %}
 
 條件 → 選擇：
 
-- 聯合成員有專屬欄位或專屬按鈕 → `@switch (….kind)`。
+- 聯合成員有專屬欄位或專屬按鈕 → `@let` 取名加 `@switch (….kind)`，並寫 `@default never;`。
 - 單一可選值（`order | null`）→ `@if (order(); as order) { … }`。
 - 舊碼遷移中 → 可暫時保留 `*ngIf`，但新畫面不要新增。
 - 不要期待：關掉 `strictTemplates` 會讓舊模板「變正確」；它只是讓錯誤晚點爆炸。
@@ -1155,7 +1251,7 @@ class OK good
 
 {% note info %}
 **Signal Forms**
-較新的 Angular 版本在實驗／穩定 Signal Forms。本篇主線仍用已長期穩定的嚴格型別響應式表單，因為 OrderDesk 後台多數既有程式在這條路上。若你啟動新專案且版本已宣告 Signal Forms 穩定，原則不變：表單狀態是草稿，領域 `Order` 仍須在邊界 parse。
+Angular 22 另有 Signal Forms，Angular 系列的 {% post_link angular-22-forms Angular 22.2.7 表單 %} 有完整介紹。本篇主線仍用型別化的響應式表單，因為多數既有後台程式在這條路上。不論用哪一種，原則不變：表單狀態是草稿，領域 `Order` 仍須在邊界 parse。
 {% endnote %}
 
 回到 OrderDesk：表單送出後，要嘛得到可 PATCH 的 patch，要嘛得到可標紅的欄位錯誤。下一章處理網址列上的 id。
@@ -1227,65 +1323,50 @@ export class OrderRouteWrongComponent implements OnInit {
 ## 對：CanActivate 先驗證參數
 
 ```ts order-id.guard.ts
-// order-id.guard.ts —— 對：Guard 建構 OrderId，失敗導向錯誤頁
+// order-id.guard.ts —— 對：Guard 只負責「能不能變成 OrderId」，失敗導向錯誤頁
 import { inject } from '@angular/core';
-import {
-  CanActivateFn,
-  Router,
-  type ActivatedRouteSnapshot,
-} from '@angular/router';
+import { Router, type CanActivateFn } from '@angular/router';
 import { parseOrderId } from './order-id';
 
-export const orderIdGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
+export const orderIdGuard: CanActivateFn = (route) => {
   const router = inject(Router);
-  const raw = route.paramMap.get('id');
-  if (raw == null) {
-    return router.createUrlTree(['/orders', 'invalid']);
-  }
-  const parsed = parseOrderId(raw);
+  const parsed = parseOrderId(route.paramMap.get('id') ?? '');
   if (!parsed.ok) {
     return router.createUrlTree(['/orders', 'invalid'], {
       queryParams: { reason: parsed.error },
     });
   }
-  // 把品牌值掛在 route data，給後續 resolver／元件
-  route.data = { ...route.data, orderId: parsed.value };
   return true;
 };
 ```
 
 ```ts order.resolver.ts
-// order.resolver.ts —— Resolver：用 OrderId 載入並 parse Order
+// order.resolver.ts —— Resolver：自己再 parse 一次 OrderId，載入並驗證 Order
 import { inject } from '@angular/core';
-import {
-  RedirectCommand,
-  Router,
-  type ResolveFn,
-  type ActivatedRouteSnapshot,
-} from '@angular/router';
-import { OrderService } from './order.service';
-import type { OrderId } from './order-id';
+import { RedirectCommand, Router, type ResolveFn } from '@angular/router';
+import { OrderBrandedService } from './order.service.branded';
+import { parseOrderId } from './order-id';
 import type { Order } from './order-model';
 
-export const orderResolver: ResolveFn<Order | RedirectCommand> = async (
-  route: ActivatedRouteSnapshot,
-) => {
+export const orderResolver: ResolveFn<Order | RedirectCommand> = async (route) => {
   const router = inject(Router);
-  const orders = inject(OrderService);
-  const orderId = route.data['orderId'] as OrderId | undefined;
-  if (!orderId) {
-    return new RedirectCommand(router.parseUrl('/orders/invalid'));
-  }
-  await orders.loadById(orderId);
+  const orders = inject(OrderBrandedService);
+
+  // parse 是純函式、成本很低；不要靠 guard 把結果「傳」過來
+  const parsed = parseOrderId(route.paramMap.get('id') ?? '');
+  if (!parsed.ok) return new RedirectCommand(router.parseUrl('/orders/invalid'));
+
+  await orders.loadById(parsed.value);
   const state = orders.loadState();
-  if (state.status === 'ready') return state.order;
-  return new RedirectCommand(router.parseUrl('/orders/invalid'));
+  return state.status === 'ready'
+    ? state.order
+    : new RedirectCommand(router.parseUrl('/orders/invalid'));
 };
 ```
 
 ```ts orders.routes.ts
 // orders.routes.ts —— 路由表：guard → resolver → 元件
-import { Routes } from '@angular/router';
+import type { Routes } from '@angular/router';
 import { orderIdGuard } from './order-id.guard';
 import { orderResolver } from './order.resolver';
 import { OrderPageComponent } from './order-page.component';
@@ -1302,9 +1383,9 @@ export const ORDER_ROUTES: Routes = [
 
 **解析**
 
-- Guard 的責任是「這個字串能不能變成 `OrderId`」。失敗時不要進頁面。
-- Resolver 的責任是「這個 `OrderId` 能不能變成驗證過的 `Order`」。失敗時導向錯誤頁或顯示空態。
-- `loadById` 參數若改成 `OrderId`，Guard 通過後的呼叫端型別才閉環。裸字串呼叫會在編譯期被擋。
+- Guard 的責任是「這個字串能不能變成 `OrderId`」，失敗時不要進頁面。它回傳 `UrlTree` 就是導向，回傳 `true` 是放行。
+- Resolver 的責任是「這個 `OrderId` 能不能變成驗證過的 `Order`」。它自己再呼叫一次 `parseOrderId`：Guard 與 Resolver 之間沒有型別化的通道可以傳 `OrderId`，若硬把結果塞進 `route.data` 再用 `as OrderId` 讀出，等於用斷言重建了一個洞。parse 是純函式，多呼叫一次幾乎沒有成本。
+- `loadById` 參數改成 `OrderId` 之後，裸字串呼叫會在編譯期被擋（下一節）。
 
 ## service 簽名升級成 OrderId
 
@@ -1403,6 +1484,32 @@ class ANG,REACT,UI1,UI2 base
 
 這就是上線篇「邊界即套件」在兩個框架上的落地：驗證邏輯寫一次，UI 各自用慣用語接線。React 側的對應寫法見 {% post_link typescript-7-react-idioms React 慣用語 %}。
 
+## 路由參數綁到 input()
+
+啟用 `withComponentInputBinding()` 之後，路由參數與 resolver 的資料可以直接綁到元件的 `input()`，不必再注入 `ActivatedRoute`。型別上要注意：路由給的永遠是字串，而 resolver 回傳的資料型別完全由你自己對齊。
+
+```ts order-page.inputs.ts
+// order-page.inputs.ts —— 路由資料綁到 input：型別要自己對齊
+import { Component, computed, input } from '@angular/core';
+import { parseOrderId } from './order-id';
+import type { Order } from './order-model';
+
+@Component({ standalone: true, selector: 'app-order-page-inputs', template: '' })
+export class OrderPageInputsComponent {
+  // resolve: { order: orderResolver } 的結果；名稱必須與 resolve 的鍵一致
+  readonly order = input.required<Order>();
+
+  // 路徑參數 :id 的原始字串
+  readonly id = input.required<string>();
+
+  readonly idState = computed(() => parseOrderId(this.id()));
+}
+```
+
+- `input.required<Order>()` 的 `Order` 只是你對 resolver 回傳值的宣告，路由器不會替你檢查兩邊是否一致。名稱寫錯、型別對不上，會在執行期變成 `undefined` 或錯誤，而不是編譯錯誤。
+- 因此上一節的原則照舊：resolver 的回傳型別要標明（`ResolveFn<Order | RedirectCommand>`），並且只在 resolver 內把資料變成 `Order`。
+- 路徑參數的 `id` 永遠是 `string`，不要把它直接當 `OrderId`；用 `computed` 包 `parseOrderId`，讓失敗成為可顯示的狀態。
+
 ## 易混點：snapshot 對 observable 參數
 
 - `route.snapshot.paramMap`：適合 Guard／Resolver 這種「進入當下決定一次」的路徑。
@@ -1452,6 +1559,9 @@ class ANG,REACT,UI1,UI2 base
 - 雙向模型（model）
 - 獨立元件（standalone component）
 - 必填輸入（required input）
+- 注入權杖（InjectionToken）
+- 輸入轉換（input transform）
+- 訊號轉換橋（toSignal）
 
 ## Template narrowing
 
@@ -1460,6 +1570,9 @@ class ANG,REACT,UI1,UI2 base
 - 縮小（narrowing）
 - 判別聯合（discriminated union）
 - 可辨識欄位（discriminant）：例如 `kind`
+- 區域變數宣告（@let）
+- 型別守衛（type guard／template guard）
+- 窮盡檢查（exhaustiveness checking）：`@default never;`
 
 ## Forms
 
@@ -1477,6 +1590,7 @@ class ANG,REACT,UI1,UI2 base
 - 品牌型別（branded type）
 - 路由守衛（route guard）
 - 路由解析器（resolver）
+- 資源（resource）：`httpResource`
 - 啟用守衛（CanActivate）
 - 路由參數（route params）
 - 並排安裝（side-by-side installation）：CLI 用 TypeScript 7、編輯器／嵌入式工具保留 6.x

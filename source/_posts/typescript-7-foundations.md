@@ -1894,20 +1894,6 @@ A1003 應付 950 下一步 等待付款
 - `toPrice` 是第三章 `unknown` 的最小版：金流給的字串價格在進系統前就轉成數字，不依賴隱式轉換。
 - 整份程式的金額單位一律是新台幣整數元。型別只保證它是 `number`，單位仍是約定，不是型別擋得住的。
 
-# 半頁預告：同一個 Order 之後怎麼進 UI
-
-這份型別模型接到畫面之後，會多出哪兩種不同的問題，以及各自放在哪一篇講。
-
-## React 的 props
-
-React 元件的輸入是 props，型別就是一個物件型別：`OrderRow` 收一個 `Order`、一個「付款完成」的 callback（也就是第六章的函式型別）。第四章的判別聯合會直接決定畫面怎麼分支；第五章的 `readonly` 就是「不要在元件裡改 props」的型別版本。事件型別、`useState` 的型別推斷、泛型元件，放在之後的 {% post_link typescript-7-react-idioms React 慣用語 %}。
-
-## Angular 的 service 與 template
-
-Angular 把同一個 `Order` 放進 service，回傳的是可觀察的資料流或 signal；畫面端是 template，型別檢查的範圍包含模板裡的表達式。第四章的縮小在模板裡要用 Angular 自己的控制流程語法才有效。這些屬於框架慣用法，放在之後的 {% post_link typescript-7-angular-idioms Angular 慣用語 %}。
-
-兩者共通的地方只有一件事：本篇的 `order-model.ts` 不依賴任何框架，是純 TypeScript 型別。共用型別放在獨立的檔案，用 `import type { Order } from './order-model'` 引入，React 與 Angular 兩邊都吃同一份。專案怎麼組織多個這樣的檔案與套件，見 {% post_link typescript-7-projects 專案組織 %}。
-
 # 專有名詞中英對照
 
 前面各章出現的英文術語，中文怎麼說。
@@ -1979,10 +1965,3 @@ Angular 把同一個 `Order` 放進 service，回傳的是可觀察的資料流�
 - 呼叫簽名（overload signature）
 - 實作簽名（implementation signature）
 - 承諾（`Promise`）
-
-## 半頁預告：同一個 Order 之後怎麼進 UI
-
-- 屬性（props）
-- 服務（service）
-- 模板（template）
-- 僅型別引入（type-only import）：`import type`

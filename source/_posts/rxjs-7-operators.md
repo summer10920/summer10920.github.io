@@ -868,16 +868,10 @@ RxJS 是純 JavaScript 函式庫，沒有特別的瀏覽器 API 門檻，所以�
 - `catchError` 無法續傳上游後續值；`retry(n)` 次數語意；`finalize` 相對 `retry` 的觸發次數；`startWith` 放在 `retry` 前後的差異。
 - 故意回 500／404 時的重試次數、按鈕解鎖是否只發生一次、吞掉錯誤後 Sentry／Console 是否真的安靜。
 
-## 系列位置
+## 相關文章
 
-- 上一篇：{% post_link rxjs-7-foundations RxJS 7.8.2 基礎 %}
-- 下一篇：{% post_link rxjs-7-higher-order RxJS 7.8.2 高階映射 %}（`switchMap` 家族）
 - 相關：{% post_link angular-22-http Angular 22.2.7 HTTP 入門 %}、{% post_link rxjs-7-combination-timing RxJS 7.8.2 組合與時間 %}、{% post_link rxjs-7-subjects-share RxJS 7.8.2 多播 %}、{% post_link rxjs-7-angular RxJS 7.8.2 Angular 應用 %}
 
-{% note default %}
-**下一篇預告**
-本篇的運算子都是「一個值進、零或一個值出」。一旦 `map` 裡要回傳另一個 Observable（再打一支 API），你就會得到「高階 Observable」。下一篇專門處理怎麼把它攤平，以及搜尋框、下單按鈕該選 `switchMap` 還是 `exhaustMap`。
-{% endnote %}
 
 # 機制深挖：pipe 內部與通知種類
 

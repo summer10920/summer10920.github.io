@@ -22,7 +22,7 @@ TypeScript 7 系列的 React 慣用語篇：把基礎篇的 `Order`／`PaymentSt
 
 {% note info %}
 **範例怎麼讀**
-有檔名的程式碼區塊可存成同名檔案。型別檢查用 `tsc`（本篇關鍵片段在 TypeScript 7.0.2 + React 19 型別下驗證過）。執行期行為以瀏覽器 DevTools 的 Console／Elements 對照；本篇不另開建置伺服器。
+有檔名的程式碼區塊可存成同名檔案，放進一個已安裝 `react`、`react-dom`、`@types/react`（19.x）與 TypeScript 的專案，用 `tsc --noEmit` 檢查。文中以註解標出的型別錯誤，錯誤代碼（如 TS2741）與措辭以你專案實際的 `tsc` 輸出為準。執行期行為用瀏覽器 DevTools 的 Console 與 Elements 對照。
 {% endnote %}
 
 # 為什麼 Order 進 React 還會痛
@@ -107,6 +107,10 @@ class STATE limit
 class UI hit
 {% endmermaid %}
 
+這張圖要看的是箭頭怎麼走：問題不是出在哪個元件寫得不好，而是 `unknown` 在 `fetch` 那一步就被 `as` 變成了「看起來是 `Order`」的東西，接著 `any` 的 props 又把後面所有檢查關掉。型別資訊一旦在某一層被抹掉，下游元件再嚴格也沒有用：編譯器只能檢查你告訴它的事。
+
+這也解釋了為什麼 `any` 是「傳染」的：`props: any` 的元件，裡面任何屬性存取都是 `any`；把 `any` 值傳給下一個元件，下一個元件的 props 型別即使寫得很嚴格，這次呼叫也不會報錯，因為 `any` 可以賦值給任何型別。要堵住它，不是在每個元件加強檢查，而是在 `any` 進來的那個入口收口。
+
 ## 三個痛點對應三層邊界
 
 Order 進 React 之後，型別保證不是「自動跟著 JSX 走」，而是要你在三個入口各補一次：
@@ -121,6 +125,65 @@ Order 進 React 之後，型別保證不是「自動跟著 JSX 走」，而是�
 **不要用「元件裡再 as 一次」當解法**
 斷言只是告訴編譯器「相信我」。React 列表多渲染幾次、多一個選填欄位漏寫，斷言不會幫你擋。邊界 parse 一次，往下用型別傳遞，比在每個 JSX 分支補 `as` 便宜且安全。
 {% endnote %}
+
+## TypeScript 怎麼檢查 JSX
+
+JSX 不是字串模板。編譯後 `<OrderCard order={o} onMarkPaid={f} />` 就是對函式 `OrderCard` 的一次呼叫，屬性組成的物件是第一個參數。所以「props 型別」就是「元件函式第一個參數的型別」，檢查規則與一般函式呼叫相同：缺必填欄位、多餘欄位（過量屬性檢查，基礎篇講過）、型別不符，都會在呼叫端報錯。這個觀點能解釋本篇後面幾乎所有現象。
+
+先把檢查所依賴的設定看清楚：
+
+```json tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}
+```
+
+- `jsx: react-jsx`：採用自動 JSX runtime，編譯結果呼叫 `react/jsx-runtime`，檔案裡不必再 `import React`。這個設定也決定 TypeScript 去哪裡找 JSX 的型別。
+- `strict: true`：本篇所有「`useState([])` 推成 `never[]`」「`null` 初始值推成 `null`」的現象，前提都是 `strictNullChecks` 開著。關掉它，這些痛點會變安靜，問題卻還在。
+- `noEmit: true`：實務上由 Vite 之類的建置工具負責轉譯，`tsc` 只當檢查器。
+
+呼叫端的三種典型錯誤：
+
+```tsx call-errors.tsx
+// call-errors.tsx —— 同一個 OrderCard，三種錯誤的呼叫方式
+import { OrderCard } from './OrderCard';
+import type { Order } from './order-model';
+
+declare const order: Order;
+
+export function CallErrors() {
+  return (
+    <>
+      {/* 缺必填屬性 onMarkPaid → TS2741 */}
+      <OrderCard order={order} />
+
+      {/* 型別不符：order 要的是 Order，不是 string → TS2322 */}
+      <OrderCard order="A1001" onMarkPaid={() => {}} />
+
+      {/* 多餘屬性 color → TS2322（過量屬性檢查，訊息提到 IntrinsicAttributes） */}
+      <OrderCard order={order} onMarkPaid={() => {}} color="red" />
+
+      {/* 正確；key 能傳是因為 key 屬於每個元件都接受的 IntrinsicAttributes */}
+      <OrderCard key={order.id} order={order} onMarkPaid={() => {}} />
+    </>
+  );
+}
+```
+
+**解析**
+
+- 第三種錯誤的訊息裡會出現 `IntrinsicAttributes & OrderCardProps`。`IntrinsicAttributes` 是 JSX 型別裡「所有元件都額外接受」的屬性集合，目前只有 `key`。這解釋了為什麼 `key` 不用寫進你的 props 型別，卻能照樣傳。
+- `@types/react` 19 移除了全域的 `JSX` 命名空間，改成 `React.JSX`。舊程式碼裡寫 `JSX.Element` 若報「找不到命名空間」，改成 `import type { JSX } from 'react'` 或直接用 `ReactNode`、`ReactElement`。
+- 元件的回傳型別通常不必標。要標時用 `ReactNode`（TypeScript 5.1 起，函式元件可以回傳 `ReactNode`，不再限定 `JSX.Element | null`）。標成 `JSX.Element` 反而讓你寫不出 `return null` 以外的條件回傳。
 
 ## 本篇會用到的共用模型
 
@@ -241,7 +304,6 @@ export type OrderCardProps = {
 };
 
 export function OrderCard({ order, onMarkPaid }: OrderCardProps) {
-  // order.status = 'shipped'; // 若 Order.status 未標 readonly，這行仍可能過；見下文
   const payable = calcPayable(order);
   return (
     <article>
@@ -275,15 +337,12 @@ type Props = {
   readonly items: readonly OrderItem[];
 };
 
-export function MutateDemo({ order, items }: Props) {
-  // 擋：重指派 props 綁定的識別名（視解構寫法；此處示範對參數物件）
-  // 下列以未解構的 props 說明更清楚：
-  return null;
-}
+export function MutateDemo(props: Props) {
+  // 擋：Props.order 是 readonly，重指派整個屬性會報錯（TS2540）
+  // props.order = props.order;
 
-export function MutateDemoProps(props: Props) {
-  // props.order = props.order; // 若 Props.order 是 readonly，重指派 props.order 會被擋
-  // props.items.push(...): readonly 陣列沒有 push
+  // 擋：readonly 陣列型別沒有 push、splice 等會改動陣列的方法
+  // props.items.push({ sku: 'KB-87', name: '機械鍵盤', price: 2990, qty: 1 });
 
   // 不一定擋：Order.status 在模型裡可寫時，下一行可能過編譯
   props.order.status = 'cancelled';
@@ -305,6 +364,46 @@ export function MutateDemoProps(props: Props) {
 **為什麼不在每個欄位都加 Readonly\<Order\>**
 `Readonly<Order>` 只把第一層欄位變唯讀，巢狀物件不會深層凍結。真要深層，要用遞迴的 `DeepReadonly`（型別系統進階常見範式），成本是簽名變吵。OrderDesk 實務是：模型在關鍵欄位標 `readonly`，元件 props 再標一層 `readonly order`，狀態更新走不可變寫法。
 {% endnote %}
+
+## readonly 之後，父層怎麼更新
+
+props 全標 `readonly` 等於宣告「展示元件不改訂單」。改訂單的責任落到持有 state 的父層，寫法必須是不可變更新：不改原物件，產生一份新的。這與 `readonly` 是互相成全的：型別禁止你原地改，逼你寫出 React 需要的寫法。
+
+```tsx OrderBoard.tsx
+// OrderBoard.tsx —— 持有 state 的父層：用不可變寫法更新
+import { useState } from 'react';
+import type { Order } from './order-model';
+import { OrderCard } from './OrderCard';
+
+export function OrderBoard({ initialOrders }: { readonly initialOrders: readonly Order[] }) {
+  const [orders, setOrders] = useState<readonly Order[]>(initialOrders);
+
+  function markPaid(orderId: string) {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? { ...order, payment: { kind: 'paid', paidAt: new Date().toISOString(), method: 'card' } }
+          : order,
+      ),
+    );
+  }
+
+  return (
+    <section>
+      {orders.map((order) => (
+        <OrderCard key={order.id} order={order} onMarkPaid={markPaid} />
+      ))}
+    </section>
+  );
+}
+```
+
+**解析**
+
+- `useState<readonly Order[]>`：連 state 陣列本身也標成唯讀，`orders.push(...)` 會被型別擋下，只能走 `setOrders`。
+- `setOrders((prev) => ...)`：用 updater 函式讀「最新的」state，連續兩次 `markPaid` 不會互相覆蓋。
+- `{ ...order, payment: { kind: 'paid', ... } }`：物件展開產生新物件。`kind: 'paid'` 的字面量在這裡能對上 `PaidPayment`，是因為回傳值會被拿去對照 `Order` 型別做檢查；若漏了 `method`，這一行就會報錯。
+- 淺層展開只複製第一層。若要改 `items` 裡某個品項，要連同 `items` 一起 `map` 出新陣列，不能只改 `order.items[0].qty`。
 
 ## children 與回呼的型別
 
@@ -340,6 +439,171 @@ export function OrderPanel({ order, children, onSelect, renderBadge }: OrderPane
 - `ReactNode`：涵蓋元素、字串、數字、陣列、`null`／`undefined` 等可渲染節點。`children` 用它最常見。
 - `renderBadge?: (order: Order) => ReactNode`：render props 就是「回傳 ReactNode 的函式型別」。可選時加 `?`，呼叫用 `?.`。
 - 不要把 `children` 標成 `JSX.Element` 除非你真的只接受單一元素；那樣會拒絕字串與多個節點。
+
+## 元件型別怎麼標：普通函式，不用 React.FC
+
+元件就是函式，最直接的寫法是普通函式宣告，props 型別寫在參數上。`React.FC`（`FunctionComponent`）是另一條路，兩者差在哪，決定了你日後寫泛型元件、改簽名時會不會卡住。
+
+```tsx component-styles.tsx
+// component-styles.tsx —— 三種標法
+import type { FC, ReactNode } from 'react';
+import type { Order } from './order-model';
+
+type BadgeProps = { readonly order: Order };
+
+// 慣例：普通函式，props 型別寫在參數；回傳型別交給推斷
+export function OrderBadge({ order }: BadgeProps) {
+  return <span>{order.status}</span>;
+}
+
+// React.FC：多一層型別包裝。簽名寫在變數上，泛型元件寫不出來，
+// 想用 function 宣告的提升（hoisting）也做不到
+export const OrderBadgeFC: FC<BadgeProps> = ({ order }) => <span>{order.status}</span>;
+
+// 需要標回傳型別時用 ReactNode：null、字串、陣列都能回
+export function MaybeBadge({ order }: BadgeProps): ReactNode {
+  return order.status === 'cancelled' ? null : <span>{order.status}</span>;
+}
+```
+
+**怎麼選**
+
+- 預設用普通函式。`React.FC` 在 React 18 之後已不再隱含 `children`，早期用它的最大理由消失了。
+- 需要泛型元件（下面有範例）就一定是普通函式：`FC<T>` 不能把型別參數留到呼叫端才決定。
+- 不要期待：標了 `React.FC` 就比較「正式」。型別檢查上兩者對呼叫端的約束相同。
+
+## 包裝原生元素：ComponentPropsWithoutRef
+
+後台常需要把 `<button>`、`<input>` 包一層設計系統元件。若自己把 `disabled`、`onClick`、`aria-label` 一個個抄進 props，新增屬性時就得跟著改。用 `ComponentPropsWithoutRef` 直接拿原生元素的全部屬性，再補上自己的欄位。
+
+```tsx ActionButton.tsx
+// ActionButton.tsx —— 包裝 <button>，保留所有原生屬性
+import type { ComponentPropsWithoutRef } from 'react';
+
+type ActionButtonProps = ComponentPropsWithoutRef<'button'> & {
+  readonly variant?: 'primary' | 'danger';
+};
+
+export function ActionButton({ variant = 'primary', className, ...rest }: ActionButtonProps) {
+  return <button type="button" className={`btn btn--${variant} ${className ?? ''}`} {...rest} />;
+}
+
+// 使用端：原生屬性與自訂屬性都有型別
+export function CancelOrderButton({ onCancel }: { readonly onCancel: () => void }) {
+  return (
+    <ActionButton variant="danger" onClick={onCancel} aria-label="取消訂單">
+      取消
+    </ActionButton>
+  );
+}
+```
+
+**解析**
+
+- `ComponentPropsWithoutRef<'button'>` 取得 `<button>` 能接受的全部屬性，並且排除 `ref`。React 19 的 `ref` 是普通 prop，想連 `ref` 一起往內層轉，改用 `ComponentProps<'button'>`，`...rest` 會把它帶到內層。
+- `type="button"` 寫在 `{...rest}` 前面：呼叫端若明確傳 `type="submit"`，會覆蓋預設值；順序反過來，呼叫端的設定就被吃掉。
+- 想改寫某個原生屬性的型別，例如讓 `onClick` 收訂單編號，不要用交集 `&` 硬覆蓋：兩邊型別會取交集，結果常是接近 `never` 的怪簽名。先用 `Omit<ComponentPropsWithoutRef<'button'>, 'onClick'>` 把它拿掉，再補自己的版本。
+
+## 用判別聯合描述互斥的 props
+
+同一個元件有兩種模式，每種模式需要的 props 不同：檢視模式只要 `order`，編輯模式還要 `onSave`、`onCancel`。若全部寫成選填，呼叫端可以傳出「檢視模式卻帶 `onSave`」或「編輯模式卻漏了 `onCancel`」，元件內部還得到處檢查。把 props 做成判別聯合，就和 `PaymentStatus` 同一招。
+
+```tsx OrderRow.tsx
+// OrderRow.tsx —— props 本身是判別聯合
+import type { Order } from './order-model';
+
+type ViewProps = {
+  readonly mode: 'view';
+  readonly order: Order;
+};
+
+type EditProps = {
+  readonly mode: 'edit';
+  readonly order: Order;
+  readonly onSave: (order: Order) => void;
+  readonly onCancel: () => void;
+};
+
+export type OrderRowProps = ViewProps | EditProps;
+
+export function OrderRow(props: OrderRowProps) {
+  // 不要在參數上解構：onSave 只存在於 EditProps，解構會直接報錯
+  if (props.mode === 'view') {
+    return <li>{props.order.id}</li>;
+  }
+  return (
+    <li>
+      {props.order.id}
+      <button type="button" onClick={() => props.onSave(props.order)}>
+        儲存
+      </button>
+      <button type="button" onClick={props.onCancel}>
+        取消
+      </button>
+    </li>
+  );
+}
+
+// 呼叫端：
+// <OrderRow mode="view" order={order} />                         // OK
+// <OrderRow mode="edit" order={order} onSave={save} onCancel={close} />  // OK
+// <OrderRow mode="view" order={order} onSave={save} />           // 錯：view 模式沒有 onSave
+// <OrderRow mode="edit" order={order} />                         // 錯：缺 onSave、onCancel
+```
+
+**解析**
+
+- 呼叫端傳 `mode="edit"`，TypeScript 就用 `EditProps` 檢查其餘屬性；傳 `mode="view"` 時多帶 `onSave` 會被當成過量屬性報錯。錯誤在呼叫端出現，不是等到元件跑起來才發現。
+- 元件內部 `props.mode === 'view'` 之後，`props` 被縮小成 `ViewProps`；剩下的分支自然是 `EditProps`，`onSave` 可以直接用。
+- 什麼時候用：兩種以上模式、每種模式的必填屬性不同。只有一兩個選填屬性的元件不必這樣寫，反而增加閱讀成本。
+
+## 泛型元件：由資料決定型別
+
+列表、表格、下拉選單這類元件不在乎資料是訂單還是商品，只在乎「每一筆怎麼取 key、怎麼渲染」。這時把型別參數 `T` 留到呼叫端，由傳入的 `items` 推斷。
+
+```tsx DataList.tsx
+// DataList.tsx —— 泛型元件：T 由 items 推斷
+import type { Key, ReactNode } from 'react';
+
+type DataListProps<T> = {
+  readonly items: readonly T[];
+  readonly getKey: (item: T) => Key;
+  readonly renderItem: (item: T) => ReactNode;
+  readonly empty?: ReactNode;
+};
+
+export function DataList<T>({ items, getKey, renderItem, empty = <p>沒有資料</p> }: DataListProps<T>) {
+  if (items.length === 0) return <>{empty}</>;
+  return (
+    <ul>
+      {items.map((item) => (
+        <li key={getKey(item)}>{renderItem(item)}</li>
+      ))}
+    </ul>
+  );
+}
+
+// 使用端：orders 是 Order[]，所以 getKey、renderItem 的參數自動是 Order
+// <DataList
+//   items={orders}
+//   getKey={(order) => order.id}
+//   renderItem={(order) => <OrderCard order={order} onMarkPaid={markPaid} />}
+// />
+```
+
+**解析**
+
+- 呼叫端不必寫 `<DataList<Order> ...>`。TypeScript 從 `items={orders}` 推出 `T = Order`，兩個回呼的參數型別跟著確定；若 `getKey` 去讀 `order.sku`，會在這裡報錯。
+- 在 `.tsx` 檔案裡，泛型的箭頭函式要寫成 `<T,>(...) =>`，否則 `<T>` 會被當成 JSX 標籤；用 `function` 宣告就沒有這個歧義，這也是上面選 `function` 的原因。
+- `Key` 是 React 型別裡 `key` 可接受的值（字串、數字、bigint）。把 `getKey` 的回傳標成 `Key`，可以擋掉直接回傳物件的誤用。
+
+## props 用 type 還是 interface
+
+兩者對 props 都能用。判斷標準：
+
+- 預設用 `type`。判別聯合、交集（`&`）、`ComponentPropsWithoutRef<'button'> & {...}` 這些本篇的寫法只有 `type` 做得到或比較自然。
+- 純物件形狀、而且希望別的模組能用宣告合併（declaration merging）擴充時，才選 `interface`；元件 props 很少有這種需求。
+- 專案內統一比哪個好重要。只要一致，型別檢查的結果沒有差別；`interface` 與 `type` 的完整比較在 {% post_link typescript-7-foundations 基礎 %}。
 
 ## React 19：ref 當普通 prop
 
@@ -406,7 +670,7 @@ export function FilterBar() {
   // 推斷：boolean
   const [open, setOpen] = useState(false);
 
-  // 推斷過窄：字面量 'draft'，setStatus('placed') 會失敗 → 要標聯合
+  // 不標註時 useState('draft') 會被放寬成 string，失去 OrderStatus 的約束 → 要標聯合
   const [status, setStatus] = useState<OrderStatus>('draft');
 
   // 推斷：null 初始時必須標 Order | null，否則永遠是 null
@@ -438,7 +702,7 @@ export function FilterBar() {
 **解析**
 
 - 初始值能代表完整狀態空間時，讓推斷做事（`false` → `boolean`）。
-- 字串字面量初始值會推成該字面量型別，不是整個聯合。`OrderStatus` 這種聯合要顯式標註。
+- 字串字面量初始值在這裡會被放寬成 `string`（`useState('draft')` 得到 `string`），不是你想要的 `OrderStatus`。`setStatus('payed')` 這種錯字就擋不住，所以聯合型別要顯式標註。
 - `null` 初始值同理：不標就會推成 `null`，`setSelected(order)` 會報錯。寫 `Order | null`。
 - `useState([])` → `never[]`：是最常見的 hooks 型別坑。列表 state 一開始就寫 `useState<Order[]>([])`。
 
@@ -591,6 +855,111 @@ export function FocusNote() {
 - React 19 起 ref 物件在型別上可寫 `current`；舊文常提的「`null` 初始導致 current 唯讀」在新類型定義裡已修正。
 - 不要把會驅動 UI 的值只放在 ref 裡卻期待畫面更新——那是 `useState` 的工作。
 
+## useEffect 與非同步
+
+`useEffect` 的回呼只能回傳 `void` 或清理函式。很多人直覺把它寫成 `async`，型別會當場拒絕：`async` 函式回傳 `Promise`，React 型別不允許。正確的做法是在回呼內部另外定義並呼叫非同步函式，並用清理函式處理「元件已卸載或條件已變」的競態。
+
+```tsx useEffect-async.tsx
+// useEffect-async.tsx —— 非同步 effect 與取消
+import { useEffect, useState } from 'react';
+import type { Order } from './order-model';
+import { fetchOrders } from './order-api';
+
+export function useOrders(status: string) {
+  const [orders, setOrders] = useState<readonly Order[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // 錯：async 回呼回傳 Promise，型別不接受（EffectCallback 要 void 或清理函式）
+  // useEffect(async () => { ... }, [status]);
+
+  useEffect(() => {
+    let cancelled = false; // 清理時改成 true，晚到的回應就丟掉
+    void (async () => {
+      const result = await fetchOrders();
+      if (cancelled) return;
+      if (!result.ok) {
+        setError(`載入失敗：${result.error.kind}`);
+        return;
+      }
+      setError(null);
+      setOrders(result.value.filter((order) => status === '' || order.status === status));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
+
+  return { orders, error } as const;
+}
+```
+
+**解析**
+
+- 外層回呼同步回傳清理函式；內部用立即執行的 `async` 函式處理等待。`void` 明講「這個 Promise 我不等」，也讓 `no-floating-promises` 這類規則放行。
+- 使用者連續切換 `status` 時，前一次的請求可能比後一次更晚回來。沒有 `cancelled` 旗標，舊結果會蓋掉新結果；這和 {% post_link typescript-7-production 上線與驗證 %} 說的「型別管不到時序」是同一類問題，型別只能擋形狀，擋不了順序。
+- 依賴陣列 `[status]` 型別上不受檢查，漏寫要靠 `eslint-plugin-react-hooks` 的 `exhaustive-deps` 規則提醒。這是 TypeScript 做不到的事，不要期待它幫你。
+
+## Context 與自訂 Hook
+
+選中的訂單要讓列表、側欄、工具列同時讀到，但中間隔了好幾層元件。Context 是常見做法，型別上的麻煩在「預設值」：`createContext` 一定要給預設值，可是真正的值要等 Provider 掛上才有。
+
+```tsx OrderSelectionContext.tsx
+// OrderSelectionContext.tsx —— 預設值用 null，讀取時由自訂 hook 窄化
+import { createContext, useContext, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { Order } from './order-model';
+
+type OrderSelection = {
+  readonly selected: Order | null;
+  readonly select: (order: Order | null) => void;
+};
+
+const OrderSelectionContext = createContext<OrderSelection | null>(null);
+
+export function OrderSelectionProvider({ children }: { readonly children: ReactNode }) {
+  const [selected, setSelected] = useState<Order | null>(null);
+  const value = useMemo<OrderSelection>(() => ({ selected, select: setSelected }), [selected]);
+  // React 19：Context 本身可以直接當 Provider 使用
+  return <OrderSelectionContext value={value}>{children}</OrderSelectionContext>;
+}
+
+export function useOrderSelection(): OrderSelection {
+  const ctx = useContext(OrderSelectionContext);
+  if (ctx === null) {
+    throw new Error('useOrderSelection 必須在 OrderSelectionProvider 內使用');
+  }
+  return ctx;
+}
+```
+
+**對照**
+
+- 錯：`createContext({} as OrderSelection)`。斷言讓編譯器放行，忘了掛 Provider 時拿到空物件，`select` 是 `undefined`，要到按下按鈕才爆。
+- 勉強：預設值 `null`，每個元件自己 `if (ctx === null)`。型別對了，但檢查散落各處。
+- 正確：預設值 `null`，只有 `useOrderSelection` 一個地方檢查並丟出明確訊息；元件拿到的永遠是 `OrderSelection`，不必再處理 `null`。
+
+**解析**
+
+- `useMemo<OrderSelection>(...)`：標上型別參數，物件字面量才會對照 `OrderSelection` 檢查，漏欄位或寫錯名字會當場報錯。
+- `select: setSelected`：`setSelected` 接受 `SetStateAction<Order | null>`，比宣告的 `(order: Order | null) => void` 寬，所以可以賦值；對外只露出較窄的簽名，使用端不能傳 updater 函式。
+- 自訂 Hook 若回傳陣列，要加 `as const`，否則推斷成「聯合的陣列」而不是 tuple：
+
+```ts useToggle.ts
+// useToggle.ts —— 回傳 tuple 要 as const
+import { useCallback, useState } from 'react';
+
+export function useToggle(initial = false) {
+  const [on, setOn] = useState(initial);
+  const toggle = useCallback(() => setOn((value) => !value), []);
+  return [on, toggle] as const; // 型別：readonly [boolean, () => void]
+}
+
+// 沒有 as const 時型別是 (boolean | (() => void))[]：
+// const [open, toggleOpen] = useToggle(); // toggleOpen 變成 boolean | (() => void)，不能直接呼叫
+```
+
+回傳物件（`{ on, toggle }`）不需要 `as const`，欄位名稱本身就是型別的一部分；回傳超過兩個值時，物件比 tuple 好讀。
+
 回到 OrderDesk：狀態容器的型別有了。下一章處理表單——字串欄位如何安全變成 `Order`／`Result`。
 
 # Events 與表單
@@ -644,13 +1013,82 @@ export function StatusFilter() {
 **解析**
 
 - `ChangeEvent<HTMLSelectElement>`／`ChangeEvent<HTMLInputElement>`：`e.target` 才是對應的 DOM 型別，才有正確的 `value`。
-- 標成 `any` 或省略標註時，嚴格設定下常推成較寬的事件；一但存取 `e.target.value` 就可能碰到 `EventTarget` 沒有 `value` 的錯誤。
+- 直接寫在 JSX 屬性上的內聯處理函式（`onChange={(e) => ...}`）不必標註，TypeScript 會從屬性型別推出 `e` 的型別；一旦把處理函式抽成獨立函式，就要自己標，否則 `e` 是隱含的 `any`，在 `strict` 下直接報錯。
 - `FormEvent<HTMLFormElement>`：`preventDefault` 有型別；搭配 `e.currentTarget` 可做 `FormData`。
 
 {% note warning %}
 **target 與 currentTarget**
 在冒泡場景，`e.target` 可能是內部子節點；取表單值時優先 `e.currentTarget`（綁定 listener 的那顆）。受控 input 的 `onChange` 通常 `target` 就是該 input，實務上兩者常相同，但型別與語意上要分清。
 {% endnote %}
+
+## 數字欄位：value 還是 valueAsNumber
+
+`<input type="number">` 的 `e.target.value` 仍然是字串，空欄位是空字串。想拿數字，DOM 提供 `valueAsNumber`，空欄位或不合法輸入會得到 `NaN`，不會悄悄變成 `0`。
+
+```tsx QtyInput.tsx
+// QtyInput.tsx —— 數字欄位的兩種取值
+import { useState } from 'react';
+import type { ChangeEvent } from 'react';
+
+export function QtyInput({ onValid }: { readonly onValid: (qty: number) => void }) {
+  const [text, setText] = useState('1');
+
+  function onChange(e: ChangeEvent<HTMLInputElement>) {
+    setText(e.target.value); // 受控欄位的 state 永遠保留使用者打的字串
+    const qty = e.target.valueAsNumber; // 空欄位、'abc' → NaN
+    if (Number.isInteger(qty) && qty >= 1) onValid(qty);
+  }
+
+  return <input type="number" min={1} value={text} onChange={onChange} aria-label="數量" />;
+}
+```
+
+- state 留字串，是為了讓使用者可以暫時清空欄位再重打；若 state 直接存數字，清空時 `NaN` 會讓受控欄位出現警告或跳字。
+- `Number.isInteger(NaN)` 為 `false`，一次擋掉 `NaN`、小數與無限大，比寫 `!isNaN(qty)` 完整。
+- 驗證通過才往上傳。傳出去的 `qty` 是 `number`，但「它是正整數」這件事型別仍然沒記住，要嚴格可以用上線篇的品牌型別 `PositiveInt`。
+
+## 事件處理函式型別：整個函式標或只標參數
+
+處理函式抽出來之後，有兩種標法：只標參數 `(e: ChangeEvent<HTMLInputElement>) => void`，或是標整個變數 `ChangeEventHandler<HTMLInputElement>`。前者是函式宣告的慣例，後者在你用箭頭函式存成常數時比較短，參數型別由處理函式型別帶入。
+
+```tsx SearchBox.tsx
+// SearchBox.tsx —— 三種常見事件型別
+import { useState } from 'react';
+import type { ChangeEventHandler, KeyboardEvent, MouseEvent } from 'react';
+
+export function SearchBox({ onSearch }: { readonly onSearch: (keyword: string) => void }) {
+  const [keyword, setKeyword] = useState('');
+
+  // 標整個處理函式型別：e 自動是 ChangeEvent<HTMLInputElement>
+  const onChange: ChangeEventHandler<HTMLInputElement> = (e) => setKeyword(e.target.value);
+
+  // 標參數：e.key 是 string，要自己比對
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') onSearch(keyword);
+  }
+
+  // MouseEvent 的 currentTarget 是 button，target 只是 EventTarget
+  function onClear(e: MouseEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    setKeyword('');
+  }
+
+  return (
+    <div>
+      <input value={keyword} onChange={onChange} onKeyDown={onKeyDown} aria-label="搜尋訂單" />
+      <button type="button" onClick={onClear}>
+        清除
+      </button>
+    </div>
+  );
+}
+```
+
+**解析**
+
+- React 的事件型別是「事件種類 ＋ 元素種類」的泛型：`ChangeEvent<HTMLSelectElement>`、`KeyboardEvent<HTMLInputElement>`、`MouseEvent<HTMLButtonElement>`。元素參數決定 `currentTarget` 的型別。
+- `ChangeEvent` 特別一點：它的 `target` 也被型別定義成 `EventTarget & T`，所以 `e.target.value` 可以直接讀。`MouseEvent` 的 `target` 就只是 `EventTarget`，要取元素屬性請用 `currentTarget`。
+- `e.key` 是 `string`，不是字面量聯合。要窮盡處理按鍵時，自己宣告 `type Shortcut = 'Enter' | 'Escape'` 再用守衛縮小，與前面 `OrderStatus` 同一做法。
 
 ## 錯：把字串直接塞進領域欄位
 
@@ -941,52 +1379,63 @@ export function PaymentBadge({ payment }: { readonly payment: PaymentStatus }) {
 
 若之後在 `order-model.ts` 為 `PaymentStatus` 加上 `kind: 'disputed'`，這個元件的 `default` 會立刻變成型別錯誤，逼你補 UI——與基礎篇 `describePayment` 相同的回報路徑。
 
-## 錯：提早解構、錯用布林組合
+## 縮小什麼時候會斷掉
 
-```tsx PaymentBadge-narrow-fail.tsx
-// PaymentBadge-narrow-fail.tsx —— 會丟掉縮小的寫法
+縮小（narrowing）是依「程式流程」追蹤的：TypeScript 看到 `payment.kind === 'paid'` 的 `if`，就把那個分支裡「同一個 `payment`」的型別收窄。換句話說，它追蹤的是條件與物件之間的關聯；任何寫法一旦切斷這條關聯，縮小就失效。下面同一個 `PaymentStatus` 用四種寫法對照。
+
+```tsx narrowing-ways.tsx
+// narrowing-ways.tsx —— 同一個判斷的四種寫法
 import type { PaymentStatus } from './order-model';
 
-export function BadDestructure(payment: PaymentStatus) {
+// 正確一：直接判斷，並在同一作用域使用 payment
+export function InlineCheck({ payment }: { readonly payment: PaymentStatus }) {
+  if (payment.kind === 'paid') {
+    return <p>{payment.paidAt}</p>;
+  }
+  return <p>{payment.kind}</p>;
+}
+
+// 錯：只解構出 kind，payment 與這個字串之間的關聯斷了
+export function DestructureKindOnly({ payment }: { readonly payment: PaymentStatus }) {
   const { kind } = payment;
-  // 只解構 kind 時，payment 其餘欄位不會一起被縮小
   if (kind === 'paid') {
-    // return <p>{payment.paidAt}</p>; // 常仍報：PaymentStatus 上沒有 paidAt
+    // return <p>{payment.paidAt}</p>; // 錯：PaymentStatus 上沒有 paidAt（TS2339）
     return <p>{kind}</p>;
   }
   return null;
 }
 
-export function BadBoolean({ payment }: { payment: PaymentStatus }) {
+// 正確二：把條件存成 const 布林。TypeScript 4.4 起會追蹤這種「別名條件」，
+// 前提是被判斷的 payment 是 const、readonly 屬性，或是沒有被重新指派的參數
+export function AliasedCondition({ payment }: { readonly payment: PaymentStatus }) {
   const isPaid = payment.kind === 'paid';
   if (isPaid) {
-    // 布林變數通常不保留 narrowing
-    // return <p>{payment.paidAt}</p>;
-    return <p>paid?</p>;
+    return <p>{payment.paidAt}</p>;
   }
   return null;
 }
 
-export function OkInline({ payment }: { payment: PaymentStatus }) {
-  if (payment.kind === 'paid') {
-    return <p>{payment.paidAt}</p>;
+// 錯：payment 是 let，之後可能被重新指派，別名條件不再可靠
+export function AliasWithLet({ source }: { readonly source: PaymentStatus }) {
+  let payment = source;
+  const isPaid = payment.kind === 'paid';
+  if (isPaid) {
+    // return <p>{payment.paidAt}</p>; // 錯：預期會報 paidAt 不存在
+    return <p>{payment.kind}</p>;
   }
-  if (payment.kind === 'failed') {
-    return <p>{payment.reason}</p>;
-  }
-  return <p>{payment.kind}</p>;
+  return null;
 }
 ```
 
 **解析**
 
-- 直接對 `payment.kind === 'paid'` 判斷，並在同一作用域使用 `payment`：縮小有效，`paidAt` 可讀。
-- 先 `const isPaid = ...` 再 `if (isPaid)`：TypeScript 一般不會把布林變數反推回判別欄位（除非用可分析的型別謂詞）。
-- 只解構 `kind`：判別資訊脫離了原物件，`payment` 往往保持聯合全形。需要欄位時，解構整個物件或在分支內再取。
+- 解構只拿 `kind` 時，`kind` 變成一個獨立的字串變數，與原本的物件脫鉤。需要欄位時，在分支內直接讀 `payment.paidAt`，或把判斷寫在 `payment.kind` 上。
+- 別名條件（aliased condition）是 TypeScript 4.4 加入的追蹤能力：`const isPaid = payment.kind === 'paid'` 之後 `if (isPaid)`，編譯器知道 `isPaid` 為真等於 `payment.kind === 'paid'`。它有前提：被判斷的值不能在兩次讀取之間被改動，所以只對 `const`、`readonly` 屬性和未重新指派的參數生效。把 `payment` 宣告成 `let`，這條保證就沒了。
+- 判斷寫得很長時，別名條件能讓程式更好讀；但要注意只要你之後把 `const` 改成 `let`，縮小會無聲地失效，錯誤訊息出現在使用 `paidAt` 的那一行，而不是改 `let` 的那一行。
 
 {% note info %}
 **JSX 裡的 && 與三元**
-`payment.kind === 'paid' && <p>{payment.paidAt}</p>` 在同一表達式內通常有效。拆成中間變數就可能失效。不確定時，用 `switch` 或提前 `if` return，意圖最清楚。
+`payment.kind === 'paid' && <p>{payment.paidAt}</p>` 在同一表達式內有效，`&&` 右邊就是「條件成立」的區域。三元運算子同理。條件拆成別的變數或解構之後是否還有效，取決於上面那幾條規則；不確定時，用 `switch` 或提前 `if` return，意圖最清楚。
 {% endnote %}
 
 ## 列表：先過濾再渲染，或拆子元件
@@ -1363,6 +1812,21 @@ Angular 邊界掛在：service 的 HTTP 回應、route guard／resolver、reacti
 - 兩邊都驗證「同一份物件」→ 可以，但要用同一份 schema，避免兩套規則漂移。
 - 不要期待：標了 `useState<Order[]>` 卻用 `as Order[]` 塞入未驗證 JSON，會得到「編譯期安心、執行期驚魂」的最壞組合。
 
+## 常見型別錯誤與修法
+
+回查用。列出本篇會遇到的訊息，一行一個，對應到前面哪一章的原因：
+
+- TS2741，`Property 'onMarkPaid' is missing in type ...`：元件呼叫缺了必填 prop。補上，或確認該 prop 是否該標成選填（props 一章）。
+- TS2322，`Type 'string' is not assignable to type 'OrderStatus'`：把 `e.target.value` 直接當領域型別。先走守衛或 parse（Events 一章）。
+- TS2345，`Argument of type 'Order[]' is not assignable to parameter of type 'SetStateAction<never[]>'`：`useState([])` 被推成 `never[]`。改成 `useState<Order[]>([])`（Hooks 一章）。
+- TS2339，`Property 'paidAt' does not exist on type 'PaymentStatus'`：沒有縮小到 `paid`。檢查是不是只解構了 `kind`，或把物件改成 `let`（Discriminated Unions 一章）。
+- TS2554，`Expected 1 arguments, but got 0`：React 19 型別下 `useRef()` 一定要給初始值，DOM 參照寫 `useRef<HTMLInputElement>(null)`。
+- 「找不到命名空間 JSX」：`@types/react` 19 移除了全域 `JSX`，改用 `React.JSX` 或 `ReactNode`（本篇開頭的 JSX 檢查一節）。
+
+## 版本與相容
+
+本篇鎖定 TypeScript 7.0.2、React 19 與 `@types/react` 19。從 `@types/react` 18 升上來，最常碰到的型別差異有四個：`useRef` 必須帶初始值、ref callback 不能隱式回傳值、全域 `JSX` 命名空間移除、`ReactElement` 的 props 預設型別由 `any` 改成 `unknown`。官方升級指南列有完整清單與 codemod，請以 [React 19 Upgrade Guide](https://react.dev/blog/2024/04/25/react-19-upgrade-guide) 與你專案的 `tsc` 輸出為準。
+
 ## 回到系列地圖
 
 - 型別本體與 narrowing：{% post_link typescript-7-foundations 基礎 %}
@@ -1382,6 +1846,8 @@ OrderDesk 的 React 列表現在有一條完整鏈：未知 JSON → Result → 
 
 - 屬性（props）
 - 斷言（type assertion）：`as`
+- 自動 JSX 轉換（automatic JSX runtime）：`jsx: react-jsx`
+- 內建屬性（IntrinsicAttributes）：`key` 屬於此類
 - 未知（unknown）
 - 任意（any）
 - 邊界（boundary）
@@ -1397,6 +1863,10 @@ OrderDesk 的 React 列表現在有一條完整鏈：未知 JSON → Result → 
 - 參照（ref）
 - 轉發參照（forwardRef）
 - 參照型別（Ref／RefObject）
+- 函式元件型別（FunctionComponent／FC）
+- 元件屬性型別（ComponentProps／ComponentPropsWithoutRef）
+- 泛型元件（generic component）
+- 互斥屬性（mutually exclusive props）
 
 ## Hooks 型別
 
@@ -1407,6 +1877,10 @@ OrderDesk 的 React 列表現在有一條完整鏈：未知 JSON → Result → 
 - 動作（action）
 - 參照鉤子（useRef）
 - 判別聯合（discriminated union）
+- 情境（Context）與提供者（Provider）
+- 自訂鉤子（custom hook）
+- 常數斷言（const assertion）：`as const`
+- 元組（tuple）
 
 ## Events 與表單
 
@@ -1418,6 +1892,7 @@ OrderDesk 的 React 列表現在有一條完整鏈：未知 JSON → Result → 
 - 安全解析（safeParse）
 - 結果型別（Result）
 - 草稿（draft）
+- 事件處理函式型別（EventHandler）
 
 ## Discriminated Unions 在 JSX
 
@@ -1427,6 +1902,7 @@ OrderDesk 的 React 列表現在有一條完整鏈：未知 JSON → Result → 
 - 不可能值（never）
 - 型別謂詞（type predicate）：`value is T`
 - 條件渲染（conditional rendering）
+- 別名條件（aliased condition）
 
 ## 邊界組裝
 

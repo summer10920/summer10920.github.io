@@ -1507,17 +1507,6 @@ cart.add(line);
 
 把「會不會注入」「會不會被別人寫入」「會不會在建立時跟外界同步」三個問題問完，工具就選完了，不需要用「正不正式」當標準。
 
-# 下一步預告
-
-本篇結束後，`OrderCartStore` 已能支撐商品頁、徽章、購物車頁的同步規則與持久化。下一篇會把「送出訂單」接回來：用 `@ngrx/signals/rxjs-interop` 的 `rxMethod` 管理請求生命週期，並用 `withEntities` 處理訂單列表那種集合狀態。讀下一篇前，請確認你能：
-
-- 不看文件寫出 `withState` → `withComputed` → `withMethods` 的順序理由。
-- 解釋為什麼 `clear` 要 `patchState(store, initialState)` 而不是連續兩個 `set`。
-- 指出路由重複提供 store 的畫面症狀。
-- 在測試裡用 `unprotected` 設「一件 50 元 + 折 100」並斷言折抵為 50。
-
-若這四條還要翻本篇目錄才答得出，建議先在自己的專案把完整檔跑起來，再進非同步。
-
 # 教室外的常見問題
 
 實作本篇時最常被問的幾題都不是 API 清單，而是決策與機制的交界。
@@ -1804,11 +1793,6 @@ SignalStore 不是瀏覽器功能，沒有 caniuse 資料；可用與否取決�
 
 - 訊號狀態（`signalState`）
 - 可注入性（injectability）
-
-## 下一步預告
-
-- 響應式方法（`rxMethod`）
-- 實體功能（`withEntities`）
 
 ## 教室外的常見問題
 

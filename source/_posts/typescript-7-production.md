@@ -1500,33 +1500,7 @@ class CHK,KEEP limit
 - 多專案的組織（專案參考、`composite`、`tsc -b`）請看 {% post_link typescript-7-projects 專案組織 %}。我在本篇沒有測 `tsc -b` 與 `--builders`，不在這裡談它們的行為。
 - 升級與回退要有「一行就能退」的做法：寫死版本、保留別名、`typecheck` 與 `lint` 各自用各自的編譯器。這比任何文件都有用。
 
-回到 OrderDesk：公開 API 用 `.d.ts` 快照與 `exports` 管住，升到 7.0.2 的風險被拆成設定、工具鏈、輸出位置三件可以逐一確認的事。最後預告同一份型別怎麼進框架。
-
-# 框架邊界預告
-
-這份「邊界驗證加錯誤模型加品牌型別」的做法，進到 React 與 Angular 之後，各自的邊界在哪裡，以及詳細做法放在哪一篇。
-
-這一章只做預告，列出會碰到的問題，不實測、不示範 API。React 與 Angular 的慣用寫法分別放在 {% post_link typescript-7-react-idioms React 慣用語 %} 與 {% post_link typescript-7-angular-idioms Angular 慣用語 %}。
-
-## React：前端的邊界在哪裡
-
-- 資料抓取層：`fetch` 的回應與 `response.json()` 也是 `unknown`。schema 的 `parse` 放在抓取函式裡，元件拿到的永遠是驗證過的 `Order`。
-- 表單與事件：表單欄位的值是字串。送出時走一次 `safeParse`，再把 `Result` 的失敗種類映射成畫面上的錯誤訊息。
-- props 與狀態：`Order` 以 `readonly` 當 props 傳下去；`useState` 的型別與初始值的推斷關係，留給慣用語篇。
-- 判別聯合與渲染：付款狀態的 `switch` 加 `assertNever`，在 JSX 裡怎麼寫才不丟掉縮小，留給慣用語篇。
-- 品牌型別：`OrderId` 從路由參數進來，是裸字串，要在路由層驗證一次。
-
-## Angular 後台：同一份型別的另一個入口
-
-- 服務層（service）：HTTP 回應在 service 內 `parse` 一次，對外只暴露 `Order`，不讓 `HttpClient` 的泛型回傳（`get<Order>()`）當作驗證。
-- 路由與 guard：路由參數是字串，`OrderId` 的建構放在路由解析的位置。
-- 響應式表單：表單值與型別的關係，送出時的驗證，與錯誤訊息的呈現。
-- 模板裡的縮小：判別聯合在模板中要用 Angular 的控制流程語法才有效（基礎篇已提過）。
-- 管理後台的特殊處：許多後台的資料量大、欄位多，驗證成本與錯誤回報的顆粒度（整張單退回，還是逐欄標紅）值得單獨討論。
-
-**共通的一件事**
-
-兩個框架共用的是 schema 與型別，不是框架程式碼。把 `order-schema.ts`、`order-id.ts` 這類檔案放在不依賴框架的套件，React 與 Angular 兩邊都 import 同一份，驗證邏輯只寫一次。這也是上一章「邊界即套件」的實際用途。
+回到 OrderDesk：公開 API 用 `.d.ts` 快照與 `exports` 管住，升到 7.0.2 的風險被拆成設定、工具鏈、輸出位置三件可以逐一確認的事。
 
 # 專有名詞中英對照
 
@@ -1600,12 +1574,3 @@ class CHK,KEEP limit
 - 並存（side by side）
 - 原生編譯器（native compiler）：7.0 以 Go 重寫的版本
 - 移除（removed）：此處指 7.0 不再接受的設定
-
-## 框架邊界預告
-
-- 屬性（props）
-- 服務（service）
-- 守衛（guard）
-- 響應式表單（reactive forms）
-- 模板（template）
-- 控制流程（control flow）

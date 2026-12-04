@@ -1413,10 +1413,6 @@ RxJS 官方文件：
 
 上游 Angular HTTP 入門若還沒讀，先補 {% post_link angular-22-http Angular 22.2.7 HTTP 入門 %}，本篇許多「為什麼 cold」「為什麼要訂閱」的症狀都從那裡來。
 
-{% note default %}
-**下一篇預告**
-你現在有 Observable、能訂閱、能退訂、分得清 cold／hot、會選 Creation。下一篇要把「加工」拆出來：為什麼不要把判斷全寫進 `subscribe`，以及錯誤通知為什麼不是 `try`／`catch` 接得住的例外。
-{% endnote %}
 
 ## 一份最小自測清單
 
