@@ -14,6 +14,11 @@ date: 2021-08-22 14:52:18
 
 <!--more-->
 
+{% note warning %}
+**版本提醒**
+本文是 2021 年的紀錄，環境為 Hexo 4.2.1 升到 5.4.0、Node.js 16。本站現行環境是 Hexo 8 與 NexT 8，套件管理改用 pnpm；要維護現在的站台，請看 {% post_link hexo-8-next-maintenance Hexo 8 與 NexT 8 維護速查 %}。本文仍可作為維護舊版 Hexo 專案的參考。
+{% endnote %}
+
 # 版本更新
 
 ## HEXO 升級
