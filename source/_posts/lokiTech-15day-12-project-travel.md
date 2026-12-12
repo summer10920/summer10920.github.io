@@ -102,6 +102,8 @@ pnpm create vite
   "devDependencies": {
     "@babel/core": "^8.1.0",
     "@rolldown/plugin-babel": "^0.3.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "vite": "^8.3.5"
@@ -113,6 +115,7 @@ pnpm create vite
 
 - 網站執行時要用的 React 與 React DOM 放在 `dependencies`；Vite 與外掛只在開發時用，打包後的靜態檔不依賴它們。
 - `type` 設成 `module`，設定檔才能用 `import` 語法。
+- `@types/react` 與 `@types/react-dom` 是範本附的型別宣告，讓編輯器知道 React 的函式，輸入時能自動補上 `import`，不要刪。
 
 開發伺服器的設定與 React Compiler 寫在 `vite.config.js`。
 
@@ -320,6 +323,8 @@ pnpm add -D prettier@^3.9.10 eslint@^10.14.0 eslint-config-prettier@^10.1.8 @esl
      "@babel/core": "^8.1.0",
 +    "@eslint/js": "^10.0.1",
      "@rolldown/plugin-babel": "^0.3.1",
+     "@types/react": "^19.3.3",
+     "@types/react-dom": "^19.3.0",
      "@vitejs/plugin-react": "^6.2.1",
      "babel-plugin-react-compiler": "^1.0.0",
 +    "eslint": "^10.14.0",
@@ -375,6 +380,8 @@ pnpm add -D tailwindcss@^4.3.3 @tailwindcss/vite@^4.3.3
      "@eslint/js": "^10.0.1",
      "@rolldown/plugin-babel": "^0.3.1",
 +    "@tailwindcss/vite": "^4.3.3",
+     "@types/react": "^19.3.3",
+     "@types/react-dom": "^19.3.0",
      "@vitejs/plugin-react": "^6.2.1",
      "babel-plugin-react-compiler": "^1.0.0",
      "eslint": "^10.14.0",

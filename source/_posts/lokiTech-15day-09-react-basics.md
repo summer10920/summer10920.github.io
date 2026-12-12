@@ -161,7 +161,7 @@ cd sandbox     # 進入剛建立的專案資料夾
 pnpm install   # 依 package.json 下載套件到 node_modules/
 ```
 
-清單裡有 `react`、`react-dom`、`vite` 與轉換 JSX 的 `@vitejs/plugin-react`，加上選 ESLint 後多出的檢查套件。範本還會附 `@types/react` 與 `@types/react-dom`（React 的型別宣告），本課用 JavaScript、用不到，不影響，可以保留。版本號不用自己改。
+清單裡有 `react`、`react-dom`、`vite` 與轉換 JSX 的 `@vitejs/plugin-react`，加上選 ESLint 後多出的檢查套件。範本還會附 `@types/react` 與 `@types/react-dom`（React 的型別宣告）。React 本身不附型別，有了這兩個套件，VS Code 才知道 `useState`、`useEffect` 這些函式存在：輸入名稱時，選清單裡標著 `react` 的那一項，編輯器就會自動在檔案開頭補上 `import`，請保留。版本號不用自己改。
 
 #### 步驟 3：設定 ESLint
 
