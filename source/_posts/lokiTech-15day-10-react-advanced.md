@@ -10,7 +10,7 @@ date: 2026-08-30 10:09:00
 
 ![](assets/images/banner/react.png)
 
-畫面畫完之後，才適合去讀檔、訂閱或對外部系統做一次性的動作，這就是 effect 的工作。這一篇先看 useEffect 什麼時候執行、怎麼用依賴陣列控制重跑、用清除函式收尾，再用它完成載入中、失敗與沒有資料三種畫面的資料讀取模式。接著處理多個元件要共用資料的情況：把狀態提升到父層，兄弟元件透過 props 互相溝通。選讀的部分包含用 API 模組做遠端寫入、避免不必要的 effect、自訂 Hook、Context、React Compiler 與手動記憶化（useMemo、memo、useCallback）、useRef、useReducer，以及表單 Actions（useActionState、useOptimistic）。最後的專案會改用路由的 loader 讀取資料（第 11 篇）。
+畫面畫完之後，才適合去讀檔、訂閱或對外部系統做一次性的動作，這就是 effect 的工作。這一篇先看 useEffect 什麼時候執行、怎麼用依賴陣列控制重跑、用清除函式收尾，再用它完成載入中、失敗與沒有資料三種畫面的資料讀取模式。接著處理多個元件要共用資料的情況：把狀態提升到父層，兄弟元件透過 props 互相溝通。選讀的部分包含用 API 模組做遠端寫入、避免不必要的 effect、自訂 Hook、Context、React Compiler 與記憶化（useMemo、memo、useCallback）、useRef、useReducer，以及表單 Actions（useActionState、useOptimistic）。最後的專案會改用路由的 loader 讀取資料（第 11 篇）。
 
 <!-- more -->
 
@@ -188,32 +188,12 @@ export default function TimerDemo() {
 - 切到別的 demo 後，清除函式把計時器停掉。如果沒有清除，計時器會在背景一直跑，持續浪費資源。
 - 開發時，StrictMode 會先清掉第一個計時器再重新啟動一個，畫面上不會看到兩倍速；正式建置只啟動一次。
 
-### 無限迴圈
+清除函式不只用在計時器：setup 改了外部的什麼，清除就要還原什麼。下面這個示範改的是瀏覽器分頁標題，離開時把標題還原。
 
-渲染和 effect 若互相觸發，就會停不下來：effect 設定 state，state 改變造成渲染，渲染後 effect 又執行。這一節先看會造成迴圈的寫法，再看正確的做法。
-
-**觀念**
-
-迴圈要同時滿足兩件事：effect 每一輪渲染後都會執行（省略依賴，或依賴每次都變），而且 setup 裡同步設定了 state。下面這段就是典型的錯誤。
-
-{% note warning %}
-**不要放進專案**
-
-沒有第二個參數，所以每一輪渲染後都會執行；setup 裡又同步設定 state，造成下一輪渲染。React 在開發模式會在 Console 警告超過更新次數上限。
-
-```jsx
-useEffect(() => {
-  setCount(count + 1);
-});
-```
-{% endnote %}
-
-`react-hooks/set-state-in-effect` 會把「在 effect 本體同步呼叫設定函式」標成問題，即使有依賴也一樣，因為這種寫法多半可以改成渲染時直接算出來，少一輪多餘的渲染。能由 props 或 state 算出來的值就不要存進 state；effect 留給改動外部系統，例如下面的瀏覽器分頁標題。
-
-```jsx 03-react/src/demos/51-loop.jsx
+```jsx 03-react/src/demos/50b-title.jsx
 import { useEffect, useState } from 'react';
 
-export default function LoopDemo() {
+export default function TitleDemo() {
   const [place, setPlace] = useState('台北城市漫遊');
 
   useEffect(() => {
@@ -241,11 +221,106 @@ export default function LoopDemo() {
 
 **解析**
 
-- setup 只改外部的 `document.title`，沒有呼叫設定函式，所以 effect 不會再引起渲染，不會形成迴圈。
-- 依賴是 `[place]`，只有地點改變才重新設定標題。
-- 打開後，分頁標題變成「台北城市漫遊」，畫面上的句子也是這個名字。按一次按鈕，標題與句子一起換成「花蓮山海三日」，然後停住；再按一次，值沒變，什麼都不會發生。
-- 清除函式把標題還原成這一次 setup 之前的文字，所以切到別的 demo 後，分頁標題回到「React 練習」。
+- setup 把 `document.title` 改成 `place`，清除函式把標題還原成這一次 setup 之前的文字。
+- 依賴是 `[place]`，只有地點改變才重新設定標題；換地點時，React 先跑上一次的清除函式，再跑新的 setup。
+- 打開後，分頁標題變成「台北城市漫遊」，畫面上的句子也是這個名字。按一次按鈕，標題與句子一起換成「花蓮山海三日」；再按一次，值沒變，什麼都不會發生。
+- 切到別的 demo 後，分頁標題回到「React 練習」。
+- setup 只改外部的 `document.title`，沒有呼叫設定函式，所以不會引起額外的渲染；在 effect 裡設定 state 的問題，下一節接著看。
 - 以上只是用來說明 effect 改外部系統。React 19 也可以直接在元件裡寫 title 標籤，React 會把它放進文件的 head，實務上改分頁標題用這個比較簡單。
+
+### 無限迴圈
+
+渲染和 effect 若互相觸發，就會停不下來：effect 設定 state，state 改變造成渲染，渲染後 effect 又執行。這一節先看會造成迴圈的寫法，再看正確的做法。
+
+**觀念**
+
+迴圈要同時滿足兩件事：effect 每一輪渲染後都會執行（省略依賴，或依賴每次都變），而且 setup 裡同步設定了 state。下面這段就是典型的錯誤。
+
+{% note warning %}
+**不要放進專案**
+
+沒有第二個參數，所以每一輪渲染後都會執行；setup 裡又同步設定 state，造成下一輪渲染。React 在開發模式會在 Console 警告超過更新次數上限。
+
+```jsx
+useEffect(() => {
+  setCount(count + 1);
+});
+```
+{% endnote %}
+
+新手最常見的寫法是這樣：想做「按一下就加一」，卻用一個旗標（`clicked`）加上 effect 去做。為了不把頁面卡死，示範加了上限 5；沒有這個上限，就是上面警告框那種停不下來的迴圈。
+
+```jsx 03-react/src/demos/51-loop.jsx
+import { useEffect, useState } from 'react';
+
+/**
+ * 刻意示範的錯誤寫法：用 clicked 旗標加 effect 做「按一下就加一」。
+ * clicked 按下後一直是 true，effect 沒有依賴陣列，每輪渲染後都會再執行，
+ * 裡面又設定 state，於是一路連鎖。這裡加上上限 5，頁面才不會卡住；沒有上限就是無限迴圈。
+ */
+export default function LoopDemo() {
+  const [clicked, setClicked] = useState(false);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    if (clicked && count < 5) {
+      setCount(count + 1);
+    }
+  });
+
+  return (
+    <section>
+      <p>按了 {count} 次</p>
+      <button
+        type="button"
+        className="rounded bg-teal-800 px-3 py-1 text-white"
+        onClick={() => setClicked(true)}
+      >
+        按一下
+      </button>
+    </section>
+  );
+}
+```
+
+**解析**
+
+- 打開後次數是 0；按一下按鈕，次數不是 1，而是直接跳到 5。
+- `clicked` 按下之後一直是 `true`，而 effect 沒有第二個參數，每一輪渲染後都會執行，這是迴圈的第一個條件。
+- effect 裡又同步呼叫 `setCount`，每設定一次就造成下一輪渲染，這是第二個條件。兩個條件湊齊就一路連鎖，直到上限的 `if` 不成立才停。
+- `pnpm lint` 對這個檔案會報兩條：警告 `react-hooks/exhaustive-deps`（沒有依賴陣列又呼叫設定函式，可能無限連鎖），以及錯誤 `react-hooks/set-state-in-effect`。這是刻意示範，和後面的 `52-lint`、`61-derive` 一樣，不是專案出錯，也不要放進自己的專案。
+
+**正確做法**
+
+「按一下就加一」是使用者的動作，直接寫在事件處理函式裡，不需要旗標，也不需要 effect。effect 留給改動外部系統，像是計時器、訂閱或分頁標題；把 state 的更新放進 effect，常常就是連鎖渲染的來源，所以 `react-hooks/set-state-in-effect` 即使有依賴也會標出來。能由 props 或 state 算出來的值，也不要存進 state，渲染時直接算（後面選讀的「不需要 effect 的情況」會再看）。
+
+```jsx 03-react/src/demos/51b-loop-fixed.jsx
+import { useState } from 'react';
+
+/** 正確寫法：「按一下就加一」是使用者的動作，直接寫在事件處理函式裡，不需要 effect。 */
+export default function LoopFixedDemo() {
+  const [count, setCount] = useState(0);
+
+  return (
+    <section>
+      <p>按了 {count} 次</p>
+      <button
+        type="button"
+        className="rounded bg-teal-800 px-3 py-1 text-white"
+        onClick={() => setCount(count + 1)}
+      >
+        按一下
+      </button>
+    </section>
+  );
+}
+```
+
+**解析**
+
+- 畫面和上一個完全一樣，但按一下只加一，按幾次就是幾次。
+- 沒有旗標，也沒有 effect，迴圈的兩個條件都不存在。
+- 這個檔案沒有 lint 問題。
 
 ### 漏寫依賴
 
@@ -1916,33 +1991,106 @@ export default function UseContextDemo() {
 - provider 寫在父元件 `UseContextDemo`，讀取的 `ThemeLabel` 是它的子元件，`use` 只會往上找，不會讀同一個元件自己放出的 provider。
 - 一般情況沿用 `useContext` 即可，需要在條件之後讀取時才用 `use`。
 
-## 選讀：React Compiler 與手動記憶化
+## 選讀：React Compiler 與記憶化
 
-元件每次重新渲染都會把函式從頭跑一遍，有些計算、函式與子元件其實和上一次完全相同。把這些結果記住、輸入沒變就重複使用，稱為記憶化（memoization）。React 提供三個手動工具，而本課專案啟用了 React Compiler，會在建置時自動做同一件事。這一節先釐清兩者的分工，後面三節才逐一看手動工具怎麼運作。
-
-### 編譯器做什麼
-
-React Compiler 是建置時的工具，會分析元件與自訂 hook 的程式碼，替裡面的值、函式與 JSX 加上等同手動記憶化的處理。以前要自己寫的三種工具，編譯器都能代勞：
+記憶化（memoization）是把算過的結果記住，輸入沒變就重複使用。元件每次重新渲染，函式都會從頭跑一遍，連那些其實和上一次完全相同的計算、函式與子元件也不例外。多數時候不特別優化也夠快，但計算一重，或子元件一多，畫面就會卡，這時才需要記憶化。React 長期以來提供三個手動工具：
 
 **一覽**
 
-- `useMemo` 記住一次計算的結果，見下一節。
-- `memo` 包住元件，props 沒變就跳過它的重渲染，見再下一節。
-- `useCallback` 記住函式本身，讓它在多次渲染間保持同一個，見第三節。
+- `useMemo`：記住一次計算的結果。
+- `memo`：包住元件，props 沒變就跳過它的重渲染。
+- `useCallback`：記住函式本身，讓它在多次渲染間保持同一個。
 
-多數情況下，編譯器自動記住的範圍與精準度不輸手寫，所以新寫的程式不需要主動加這三個工具。它能安全運作的前提是程式遵守 React 的規則，例如渲染過程保持純粹、不直接改動 props 與 state。
+**手動工具有什麼問題**
 
-### 仍需要手動記憶化的情況
+這三個工具沒有不好，也沒有被淘汰：它們仍然完整保留，官方文件依舊介紹用法，並把它們定位為效能最佳化，以及需要精準控制時的「逃生口」。問題出在「手動」這件事，官方的形容是繁瑣、容易寫錯，而且增加要維護的程式碼。實際寫起來，常遇到這些狀況：
 
-編譯器只處理元件與 hook 內部，這幾種情形仍要自己決定：
+- 要自己判斷哪裡值得加，加了還要把依賴陣列寫對；漏寫依賴，結果會停在舊值，前面的「漏寫依賴」就看過。
+- 工具要搭配才有效：只用 `memo` 不夠，傳下去的函式每次都是新的，還得再用 `useCallback`，後面的子章會看到。
+- 包了也可能被破壞：例如 `handleClick` 已經用 `useCallback` 記住，但 JSX 裡寫成 `() => handleClick(item)`，每次渲染仍會產生新函式，`memo` 照樣失效（官方文件舉的例子）。
+- 程式碼變雜，閱讀的人還得分辨哪些包裝是必要的、哪些只是保險。
 
-- 計算寫在元件與 hook 之外的一般函式，編譯器不會替它記憶化；而且記住的結果不會在不同元件之間共用。
-- 某個值或函式要當作 effect 的依賴，又必須在內容沒變時保持同一份，官方文件指出這時仍可用 `useMemo` 或 `useCallback` 精準控制。
-- 舊程式或沒有啟用編譯器的專案，原本的手動記憶化要保留；官方建議移除前先充分測試，因為移除可能改變編譯後的結果。
+React Compiler 就是為了解決這些問題而來，本課專案已經啟用它（{% post_link lokiTech-15day-09-react-basics 09 %} 的 sandbox 步驟 6）。所以新寫的程式不再手寫這三個工具；但仍要認識它們，原因有三：別人留下來的舊程式大量使用它們；你得知道編譯器替你做了什麼，才看得懂它為什麼有效、什麼時候無效；少數情況仍需要手動。這一章的順序是：先說明編譯器是什麼、本課怎麼啟用與關閉；接著依序看三個工具，每個子章都是「沒有使用時的問題 → 手動工具怎麼解決 → 開著編譯器時怎麼寫」；最後用範例看哪些情況仍要手動。
 
-在動手加記憶化之前，官方文件建議先用更根本的做法：讓元件用 `children` 接收 JSX、把狀態放在需要它的最近一層、保持渲染純粹，並避免不必要的 effect。這些做法常常就讓問題消失，也是本課專案的寫法，因此專案裡沒有用到這三個工具。
+### 編譯器做什麼
 
-eslint-plugin-react-hooks 7 內建一組和編譯器對應的檢查，在編輯器裡就會標出不合規則的寫法：
+React Compiler 是建置時的工具，自動替你做這些優化，讓開發者不必再背這份心智負擔。它分析元件與自訂 hook 的程式碼，在輸出的程式裡加上快取判斷：用到的值沒變，就跳過連鎖的子元件重渲染，也跳過元件裡昂貴的計算，連 JSX 與中間值也一併記住。前面說的三個手動工具，它都能代勞。
+
+{% mermaid graph LR %}
+  codeNode["你寫的元件<br/>（一般寫法）"] --> compilerNode["React Compiler<br/>（建置時分析）"]
+  compilerNode --> outNode["輸出的程式<br/>（加上快取判斷）"]
+  outNode --> runNode["瀏覽器執行<br/>值沒變就沿用"]
+  style compilerNode fill:#fff3e0
+  style outNode fill:#e8f5e9
+{% endmermaid %}
+
+多數情況下，編譯器自動記住的範圍與精準度不輸手寫，所以新寫的程式不需要主動加這三個工具。它有兩個限制：只處理元件與 hook，不是每個函式；記住的結果也不會在不同元件之間共用。它能安全運作的前提，是程式遵守 React 的規則，例如渲染過程保持純粹、不直接改動 props 與 state。這兩個限制的實際例子，見最後的「仍需要手動記憶化的情況」。
+
+它不是綁在某個 React 版本上的功能，而是獨立的建置工具（套件 `babel-plugin-react-compiler`，主要是核心編譯器外面的一層輕量 Babel 外掛）：2024 年 10 月發表 Beta，2025 年 10 月 7 日釋出 1.0 穩定版，相容 React 17 以上，其中 React 17、18 要另外加 `react-compiler-runtime`。它不會預設開啟，要自己安裝並接到建置設定；官方也說它目前仍是 React 的選用附加工具，未來部分功能可能會需要它。
+
+官方的建議是：新寫的程式交給編譯器處理記憶化，需要精準控制時才手寫 `useMemo`、`useCallback`；既有的程式則保留原本的記憶化，因為移除可能改變編譯後的輸出，要移除得仔細測試。
+
+### 本課怎麼啟用
+
+本課的練習專案已經啟用編譯器，你不需要再做任何設定：`03-react` 本來就有，`sandbox` 做到 09 的步驟 6 也有。自己的新專案要啟用，只有兩個步驟：安裝套件，再接到 `vite.config.js`。這一節依序看這兩步，最後說怎麼確認它有運作。
+
+#### 步驟 1：安裝套件
+
+編譯器目前以 Babel 外掛的形式提供，所以要裝三個套件，一行指令就能裝好。
+
+```bash
+pnpm add -D babel-plugin-react-compiler @rolldown/plugin-babel @babel/core
+```
+
+指令拆開看：
+
+```bash
+pnpm add -D                     # 下載套件並寫進 package.json；-D 加進 devDependencies
+  babel-plugin-react-compiler   # 編譯器本體
+  @rolldown/plugin-babel        # 讓 Vite 在轉換流程裡執行 Babel 外掛
+  @babel/core                   # Babel 本身
+```
+
+**解析**
+
+- `pnpm add` 把套件下載到 `node_modules/`，同時在 `package.json` 記下名稱與版本；後面接多個名稱，就一次裝多個。
+- `-D` 是 `--save-dev` 的縮寫：這三個套件只在開發與建置時用，打包後的網站不依賴它們，所以放進 `devDependencies`。網站執行時要用的套件，例如 `react`，才放進 `dependencies`。
+- 版本號由 pnpm 決定，不用自己寫。本課專案已經裝好，在 `03-react/package.json` 的 `devDependencies` 裡看得到這三個套件。
+- 這和 09 sandbox 步驟 6 用的是同一種指令，那邊只是一併裝了 Tailwind。
+
+#### 步驟 2：接上 vite.config.js
+
+套件裝好還不會生效，要在 Vite 的設定裡把編譯器掛上去。接法只有一處，就是 `vite.config.js` 的 `plugins`。
+
+```js 03-react/vite.config.js
+import tailwindcss from '@tailwindcss/vite';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
+    tailwindcss(),
+  ],
+});
+```
+
+**解析**
+
+- 編譯器掛在 `react()` 之後：`babel({ presets: [reactCompilerPreset()] })`，`reactCompilerPreset` 由 `@vitejs/plugin-react` 提供。
+- 啟用後，`src` 底下所有元件與自訂 hook 都會被分析。遵守 React 規則的才會被處理；寫法不合規則的元件會被略過，不會報錯，所以才需要下一步的檢查規則提早提醒。
+- 本課不用 `create-vite` 的 `react-compiler` 範本，而是自己掛上，這樣你看得到設定本身，也能自己決定開或關。
+- 整個專案都不要編譯器，就把 `plugins` 裡的 `babel(...)` 那一行拿掉，重新啟動開發伺服器。只想關某個檔案或某個函式，用下面「關閉編譯器」的指令。
+
+#### 步驟 3：確認與檢查
+
+接好之後，可以從兩個地方確認編譯器有在運作，並提早發現不合規則的寫法。
+
+安裝 React Developer Tools，依官方文件，被編譯器處理的元件在 Components 面板會標示「Memo ✨」。
+
+另外，`eslint-plugin-react-hooks` 7 內建一組和編譯器對應的檢查，在編輯器裡就會標出不合規則的寫法：
 
 - `purity`：渲染中呼叫了已知不純的函式。
 - `refs`：渲染中讀寫了 ref 的 `current`。
@@ -1951,19 +2099,19 @@ eslint-plugin-react-hooks 7 內建一組和編譯器對應的檢查，在編輯�
 
 ### 關閉編譯器：use no memo
 
-編譯器開著時，後面三節的「沒有記憶化」範例會被自動優化，看不出重渲染的差別。為了讓範例的現象成立，這些檔案最上方都寫了檔案層級的指令 `'use no memo'`，告訴編譯器略過整個檔案。
+編譯器開著時，後面三個子章的「沒有使用」範例都會被自動優化，看不出重渲染的差別。為了讓範例的現象成立，這些檔案最上方都寫了檔案層級的指令 `'use no memo'`，告訴編譯器略過整個檔案。每個子章最後再給一個開著編譯器、不手寫工具的版本，作為現代寫法的對照。
 
 這個指令也能寫在單一函式主體的最開頭，只關閉那一個函式。官方文件把它定位為暫時的緊急出口，用在除錯編譯器造成的問題，或搭配與編譯器不相容的第三方函式庫，建議註明為什麼關閉。位置寫在函式中間或使用反引號都會失效。
 
 另外，專案用 StrictMode 執行，開發模式下 React 會把元件函式多呼叫一次以找出不純的寫法，所以 Console 的訊息常會成對出現（React DevTools 可能把第二則顯示成較淡）。後面的範例看的是「操作之後有沒有新增訊息」，不必在意實際印了幾行。
 
-## 選讀：useMemo
+### useMemo
 
 很多次渲染其實跟某個計算無關，例如輸入框只是多打了一個字，算出來的結果卻和上次一模一樣，這種重算就是白做工。`useMemo` 把計算結果記住，只有計算用到的值改變時才重算，其他時候的渲染直接沿用上次的結果。它省下的是每次渲染裡重複的計算，並不會讓元件少渲染一次；要跳過整個元件的重渲染，用下一節的 `memo`。
 
-下面先看沒有使用 `useMemo` 時浪費在哪裡，再改成使用 `useMemo` 對照效果。
+下面先看沒有使用 `useMemo` 時浪費在哪裡，再改成使用 `useMemo` 對照效果，最後看開著編譯器時怎麼寫。
 
-### 沒有使用 useMemo 時
+#### 沒有使用 useMemo 時
 
 元件每次重渲染，寫在函式裡的計算都會再做一次。
 
@@ -2033,7 +2181,7 @@ export default function MemoDemo() {
   style calcNode fill:#ffcdd2
 {% endmermaid %}
 
-### 使用 useMemo
+#### 使用 useMemo
 
 `useMemo` 接收一個計算函式與依賴陣列。依賴沒變就沿用上次的值，不再執行計算；依賴變了才重算，並記住新的結果。依賴的比較用 `Object.is`。
 
@@ -2103,17 +2251,73 @@ export default function MemoUseDemo() {
   style redoNode fill:#ffcdd2
 {% endmermaid %}
 
-{% note info %}
-本課專案啟用了 React Compiler，一般元件裡的計算會被自動記住，不必手寫 `useMemo`。手動版本仍有用的時機見本節之前的「React Compiler 與手動記憶化」。
-{% endnote %}
+#### 開著編譯器時（不用 useMemo）
 
-## 選讀：memo
+上面兩個示範都用 `'use no memo'` 關掉了編譯器。把指令拿掉、也不用 `useMemo`，編譯器開著時會怎樣？
+
+**觀念**
+
+開著編譯器，你直接用一般的函式算評語就好。編譯器看出計算只用到 `star`，`star` 沒變就沿用上次的結果，不必自己用 `useMemo` 包起來。
+
+```jsx 03-react/src/demos/73c-memo-compiler.jsx
+import { useState } from 'react';
+
+// 沒有 'use no memo'，React Compiler 開著。評語的計算沒有包 useMemo，只是一般的函式呼叫。
+function getLabel(star) {
+  console.log('計算中');
+  return star >= 4 ? '值得推薦' : '普通';
+}
+
+export default function MemoCompilerDemo() {
+  const [text, setText] = useState('');
+  const [star, setStar] = useState(5);
+
+  const label = getLabel(star);
+
+  return (
+    <section className="grid max-w-sm gap-3">
+      <label className="grid gap-1">
+        留言
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          className="rounded border px-2 py-1"
+        />
+      </label>
+      <p>輸入字數 {text.length}</p>
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            className="text-2xl text-amber-500"
+            onClick={() => setStar(n)}
+          >
+            {n <= star ? '★' : '☆'}
+          </button>
+        ))}
+      </div>
+      <p>星等 {star}</p>
+      <p>評語 {label}</p>
+    </section>
+  );
+}
+```
+
+**解析**
+
+- 檔案裡沒有 `useMemo`，也沒有 `'use no memo'`，所以編譯器是開著的。
+- 打開 Console，在留言欄打字：不會出現「計算中」。點星星改星等，才會出現一次，因為 `star` 變了。
+- 示範把會印記錄的計算放進 `getLabel`，是因為編譯器記住的是「值」；直接寫在元件本體裡的 `console.log` 不是值，每次渲染都會執行，看不出計算有沒有被跳過。
+- 所以新寫的程式不需要 `useMemo`。仍然需要手動版本的時機，見本章後面的「仍需要手動記憶化的情況」。
+
+### memo
 
 父層一重渲染，子元件預設也會跟著重渲染，就算交給它的 props 跟上次一模一樣。`memo` 把元件包起來之後，父層重渲染時會先比對 props；每一個 props 都和上次相同，就跳過這次渲染，沿用上次的畫面。
 
 下面先看沒有使用 `memo` 時子元件怎麼被拖著重渲染，再改成使用 `memo` 對照效果。
 
-### 沒有使用 memo 時
+#### 沒有使用 memo 時
 
 父層重渲染時，子元件會一起重渲染，即使 props 沒變。
 
@@ -2188,7 +2392,7 @@ export default function MemoComponentDemo() {
   style childNode fill:#ffcdd2
 {% endmermaid %}
 
-### 使用 memo
+#### 使用 memo
 
 `memo` 包起來的元件，在父層重渲染時會先比對 props。每一個 props 都和上次相同，就跳過這次渲染，沿用上次的畫面。
 
@@ -2271,13 +2475,79 @@ export default function MemoWrapDemo() {
 `memo` 比對 props 時用的是 `Object.is`：數字、字串相同就算過，但每次渲染都新建的物件或函式，即使內容一樣也被判定成不同，`memo` 就擋不住。例如多傳一個每次都新建的 `style` 物件，每打一個字星星列又會重渲染。下一節的 `useCallback` 用來處理函式這種情況。有啟用 React Compiler 時，編譯器會自動套用等同 `memo` 的效果，通常不必手動加。
 {% endnote %}
 
-## 選讀：useCallback
+#### 開著編譯器時（不用 memo）
+
+把 `'use no memo'` 拿掉、子元件也不包 `memo`，編譯器開著時會怎樣？
+
+**觀念**
+
+開著編譯器，子元件就是一般的函式元件。編譯器看出 `StarView` 只用到 `star`，`star` 沒變就沿用上次畫好的結果，父層重渲染時不會再呼叫它，效果和 `memo` 一樣。
+
+```jsx 03-react/src/demos/74c-memo-compiler.jsx
+// 沒有 'use no memo'，React Compiler 開著。StarView 沒有包 memo，只是一般的元件。
+import { useState } from 'react';
+
+function StarView({ star }) {
+  console.log('星星列渲染');
+
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className="text-2xl text-amber-500">
+          {n <= star ? '★' : '☆'}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export default function MemoComponentCompilerDemo() {
+  const [text, setText] = useState('');
+  const [star, setStar] = useState(5);
+
+  return (
+    <section className="grid max-w-sm gap-3">
+      <label className="grid gap-1">
+        留言
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          className="rounded border px-2 py-1"
+        />
+      </label>
+      <p>輸入字數 {text.length}</p>
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            className="text-2xl text-amber-500"
+            onClick={() => setStar(n)}
+          >
+            {n <= star ? '★' : '☆'}
+          </button>
+        ))}
+      </div>
+      <StarView star={star} />
+      <p>星等 {star}</p>
+    </section>
+  );
+}
+```
+
+**解析**
+
+- 檔案裡的 `StarView` 沒有包 `memo`，也沒有 `'use no memo'`。
+- 打開 Console，在留言欄打字：不會出現「星星列渲染」。點星星改星等，才會出現，因為傳給它的 `star` 變了。
+- 所以新寫的程式不需要用 `memo` 包子元件。仍然需要手動版本的時機，見本章後面的「仍需要手動記憶化的情況」。
+
+### useCallback
 
 上一節的 `memo` 靠比對 props 決定要不要跳過渲染。元件每次重新渲染，寫在裡面的函式也會重新建立一份；內容一樣，卻是新的函式。把它當 props 交給 `memo` 包住的子元件，子元件每次都收到「不同的」props，`memo` 就擋不住。`useCallback` 把函式記住，依賴沒變就交出同一個函式，讓子元件判斷 props 沒變而跳過重渲染。
 
 下面先看沒有使用 `useCallback` 時的情形，再改成使用 `useCallback` 對照效果。
 
-### 沒有使用 useCallback 時
+#### 沒有使用 useCallback 時
 
 **觀念**
 
@@ -2349,7 +2619,7 @@ export default function UseCallbackDemo() {
   style childNode fill:#ffcdd2
 {% endmermaid %}
 
-### 使用 useCallback
+#### 使用 useCallback
 
 `useCallback` 記住一個函式，並看依賴陣列。依賴沒變就交出上次那一個函式；依賴變了才換成這次的新函式。
 
@@ -2436,6 +2706,223 @@ export default function UseCallbackUseDemo() {
 {% note info %}
 `useCallback` 要搭配 `memo` 包住的子元件才有意義；子元件沒有 `memo` 時，函式是不是同一個都沒差，只有函式被當成 effect 依賴時例外。這裡的星星列只有五顆按鈕，重渲染的負擔很小，實務上不必為它加 `memo` 與 `useCallback`。在啟用 React Compiler 的專案裡，編譯器通常已經替你記住函式與元件，更不需要手動加。
 {% endnote %}
+
+#### 開著編譯器時（不用 useCallback）
+
+把 `'use no memo'` 拿掉，星星列不包 `memo`、函式不包 `useCallback`，編譯器開著時會怎樣？
+
+**觀念**
+
+上一節看到，只用 `memo` 不夠：父層每次渲染都會新建 `handlePick`，傳下去的函式一直不同，`memo` 就擋不住。開著編譯器，元件和函式都由它記住：`handlePick` 只用到 `setStar`，每次都是同一份，星星列的 props 沒變就不會重畫。
+
+```jsx 03-react/src/demos/75c-callback-compiler.jsx
+// 沒有 'use no memo'，React Compiler 開著。星星列沒有包 memo，handlePick 沒有包 useCallback。
+import { useState } from 'react';
+
+function StarPicker({ star, onPick }) {
+  console.log('星星列渲染');
+
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          className="text-2xl text-amber-500"
+          onClick={() => onPick(n)}
+        >
+          {n <= star ? '★' : '☆'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function CallbackCompilerDemo() {
+  const [text, setText] = useState('');
+  const [star, setStar] = useState(5);
+  const handlePick = (n) => {
+    setStar(n);
+  };
+
+  return (
+    <section className="grid max-w-sm gap-3">
+      <label className="grid gap-1">
+        留言
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          className="rounded border px-2 py-1"
+        />
+      </label>
+      <p>輸入字數 {text.length}</p>
+      <StarPicker star={star} onPick={handlePick} />
+      <p>星等 {star}</p>
+    </section>
+  );
+}
+```
+
+**解析**
+
+- 檔案裡沒有 `memo`，也沒有 `useCallback`，更沒有 `'use no memo'`；`handlePick` 就是一個普通函式。
+- 打開 Console，在留言欄打字：不會出現「星星列渲染」。點星星改星等，才會出現。
+- 兩個手動工具原本要搭配才有效，開著編譯器時一個都不用寫。
+- 仍然需要手動版本的時機，例如函式要當成 effect 的依賴，見本章後面的「仍需要手動記憶化的情況」。
+
+### 仍需要手動記憶化的情況
+
+編譯器只處理元件與 hook 內部，這幾種情形仍要自己決定。
+
+#### 一般函式不被記憶化，也不跨元件共用
+
+計算寫在元件與 hook 之外的一般函式，編譯器不會替它記憶化；它記住的結果也只屬於各自的元件，不會在不同元件之間共用。
+
+**觀念**
+
+下面兩個元件都要顯示評語，各自呼叫同一個 `analyze`。編譯器開著，檔案裡沒有任何手動記憶化。
+
+```jsx 03-react/src/demos/75d-compiler-shared.jsx
+import { useState } from 'react';
+
+// 沒有 'use no memo'，React Compiler 開著。
+// analyze 是寫在元件之外的一般函式：編譯器只記住元件裡的值，不會替這個函式本身記憶化，
+// 兩個元件各自呼叫一次，結果也不會互相共用。
+function analyze(star) {
+  console.log('計算中');
+  return star >= 4 ? '值得推薦' : '普通';
+}
+
+function ReviewBadge({ star }) {
+  return <p>評語 {analyze(star)}</p>;
+}
+
+function ReviewSummary({ star }) {
+  return (
+    <p>
+      摘要：{star} 顆星，{analyze(star)}
+    </p>
+  );
+}
+
+export default function CompilerSharedDemo() {
+  const [star, setStar] = useState(5);
+
+  return (
+    <section className="grid max-w-sm gap-3">
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            className="text-2xl text-amber-500"
+            onClick={() => setStar(n)}
+          >
+            {n <= star ? '★' : '☆'}
+          </button>
+        ))}
+      </div>
+      <ReviewBadge star={star} />
+      <ReviewSummary star={star} />
+    </section>
+  );
+}
+```
+
+**解析**
+
+- 點星星改成新的星等：「計算中」印兩次，兩個元件各算一次。編譯器記住的是各元件裡的值，`analyze` 的結果並沒有共用。
+- 回到之前算過的星等，又各算一次：編譯器只記得各元件上一次的輸入，不是每一種輸入都記。
+- 算得很重的話，這就是白做工，要自己把結果放在元件之外共用。
+
+**手動的做法**
+
+把結果放進元件之外的 `Map`，所有元件共用同一份。
+
+```jsx 03-react/src/demos/75e-compiler-cache.jsx
+import { useState } from 'react';
+
+// 結果放在元件之外的 Map 裡，所有元件共用同一份；這是手動記憶化，編譯器不會替你做。
+const cache = new Map();
+
+function analyze(star) {
+  if (cache.has(star)) {
+    return cache.get(star);
+  }
+  console.log('計算中');
+  const label = star >= 4 ? '值得推薦' : '普通';
+  cache.set(star, label);
+  return label;
+}
+
+function ReviewBadge({ star }) {
+  return <p>評語 {analyze(star)}</p>;
+}
+
+function ReviewSummary({ star }) {
+  return (
+    <p>
+      摘要：{star} 顆星，{analyze(star)}
+    </p>
+  );
+}
+
+export default function CompilerCacheDemo() {
+  const [star, setStar] = useState(5);
+
+  return (
+    <section className="grid max-w-sm gap-3">
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            className="text-2xl text-amber-500"
+            onClick={() => setStar(n)}
+          >
+            {n <= star ? '★' : '☆'}
+          </button>
+        ))}
+      </div>
+      <ReviewBadge star={star} />
+      <ReviewSummary star={star} />
+    </section>
+  );
+}
+```
+
+**解析**
+
+- 新的星等只印一次「計算中」，兩個元件共用同一份結果。
+- 回到之前算過的星等，不再計算，因為每一種輸入的結果都留在 `Map` 裡。
+- 這是手動記憶化，編譯器不會替你做。`cache` 不會自己清掉，只適合輸入種類有限的情況。
+
+#### 值要當作 effect 的依賴
+
+某個值或函式要當作 effect 的依賴，又必須在內容沒變時保持同一份，官方文件指出這時仍可用 `useMemo` 或 `useCallback` 精準控制，避免 effect 重複執行。這是官方保留給手動工具的逃生口。
+
+{% note info %}
+**概念片段，不放進專案**
+
+```jsx
+const options = useMemo(() => ({ place, nights }), [place, nights]);
+
+useEffect(() => {
+  connect(options);
+  return () => disconnect();
+}, [options]);
+```
+{% endnote %}
+
+- effect 的依賴是 `options` 這個物件的參考。用 `useMemo` 明確指定「只有 `place`、`nights` 改變才換一個新物件」，effect 就只在這時重新連線。
+- 手寫的好處，是由你決定哪些輸入會讓它重做，不必依賴編譯器的判斷。
+- 官方的建議仍是：新寫的程式先交給編譯器，需要這種精準控制時才手寫。
+
+#### 舊程式或沒有啟用編譯器的專案
+
+這類程式原本的手動記憶化要保留。官方建議移除前先充分測試，因為移除可能改變編譯後的結果。前面三個子章裡寫了 `'use no memo'` 的示範，就是沒有編譯器的情況：`useMemo`、`memo`、`useCallback` 在那裡仍然是必要的工具。
+
+在動手加記憶化之前，官方文件建議先用更根本的做法：讓元件用 `children` 接收 JSX、把狀態放在需要它的最近一層、保持渲染純粹，並避免不必要的 effect。這些做法常常就讓問題消失，也是本課專案的寫法，因此專案裡沒有用到這三個工具。
 
 ## 選讀：useRef
 
@@ -3530,7 +4017,7 @@ export default function Homework10() {
 
 # 本篇重點回顧
 
-選讀的章節有：選讀：AbortController、選讀：遠端寫入、選讀：不需要 effect 的情況、選讀：自訂 Hook、選讀：useContext、選讀：React Compiler 與手動記憶化、選讀：useMemo、選讀：memo、選讀：useCallback、選讀：useRef、選讀：useReducer、選讀：表單 Actions。
+選讀的章節有：選讀：AbortController、選讀：遠端寫入、選讀：不需要 effect 的情況、選讀：自訂 Hook、選讀：useContext、選讀：React Compiler 與記憶化、選讀：useRef、選讀：useReducer、選讀：表單 Actions。
 
 - effect 的 setup 在畫面提交之後執行，用來跟計時器、讀取或訂閱這類外部系統對齊，語法是 `useEffect(setup, deps)`。
 - 依賴陣列決定重跑時機：列出的值任何一個改變就重跑，空陣列只在第一次畫完後跑，省略則每次渲染之後都跑。
@@ -3561,7 +4048,7 @@ export default function Homework10() {
 - 單一資料來源（single source of truth）
 - 屬性鑽孔（props drilling）
 
-## 選讀：React Compiler 與手動記憶化
+## 選讀：React Compiler 與記憶化
 
 - 記憶化（memoization）
 - 編譯器（React Compiler）
