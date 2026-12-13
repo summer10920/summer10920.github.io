@@ -218,9 +218,13 @@
       }
     }
 
-    /* 子章節縮排（編號與文字一起內縮） */
+    /* 子章節縮排（編號與文字一起內縮）。講義的標題會用到 ####、#####，所以第 4、5 層也要有，
+       否則那幾層會失去縮排、貼到最左邊；每多一層內縮 16px，再深就維持第 5 層的縮排，避免標題被擠得只剩省略號。 */
     .nav-level-2 > .nav-link,
-    .nav-level-3 > .nav-link {
+    .nav-level-3 > .nav-link,
+    .nav-level-4 > .nav-link,
+    .nav-level-5 > .nav-link,
+    .nav-level-6 > .nav-link {
       font-size: 0.8125rem;
     }
 
@@ -230,6 +234,15 @@
 
     .nav-level-3 > .nav-link {
       padding-left: calc(var(--gutter) + 32px);
+    }
+
+    .nav-level-4 > .nav-link {
+      padding-left: calc(var(--gutter) + 48px);
+    }
+
+    .nav-level-5 > .nav-link,
+    .nav-level-6 > .nav-link {
+      padding-left: calc(var(--gutter) + 64px);
     }
 
     /* 目前章節：有子章節時整塊淡白底；標題白色加粗 */
