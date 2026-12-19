@@ -353,7 +353,7 @@ export default function App() {
 
 `index: true` 的子路由沒有自己的路徑，打開網站根目錄時就由它補在版型中間。
 
-之後的單則示範會寫成 `demos/:slug`，其中冒號開頭的 slug 是動態片段（路徑中會變動的一段），細節留到路徑參數那一節。子路由的路徑不加開頭斜線，會自動接在父路徑後面，變成 `/demos/01-hello` 這種網址。
+之後會多掛一筆 `demos/:slug`，用同一條路由畫 86 之前的單則示範；冒號開頭的 `slug` 是動態片段（路徑中會變動的一段），細節留到路徑參數那一節。子路由的路徑不加開頭斜線，會自動接在父路徑後面，例如 `/demos/01-hello`。
 
 `element` 收的是已經建立好的元素，也就是寫成 JSX 標籤的元件。官方文件的範例多半改寫 `Component`，直接傳元件函式，由路由器自己建立元素；兩種寫法都能用，本課這一節統一用 `element`，路由表因此一眼看得出畫什麼。
 
@@ -915,6 +915,7 @@ export default function Menu() {
 - 不再接收 props：`useParams` 讀目前 `slug`，`useState` 管搜尋字串與手機版展開。
 - 站名與每一則是 `NavLink`；`isActive` 為真時用深色底標出目前頁。`end` 見「NavLink」那一節。
 - 每一則連到 `/demos/` 加上該則 `slug`，主區換成已掛好的 `DemoPage`。
+- 目前這一則的 `NavLink` 才綁 ref 函式：節點出現時呼叫 `scrollIntoView`，把側欄捲到該列；`block: 'nearest'` 表示已經看得到就不動。目錄很長、從網址或總覽直接進某一則時才用得到。高亮仍靠 `isActive`，這段 ref 不管顏色。
 - 搜尋仍是元件內的 `query`：重新整理會清空，下一節才改成寫進網址。
 
 ### 步驟 2：選單放進版型
